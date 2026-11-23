@@ -31,6 +31,7 @@ const initialState = {
   cards: [],
   index: 0,
   fontSize: DEFAULT_FONT_SIZE,
+  bookmarks: [],
 };
 
 function defaultTheme() {
@@ -57,7 +58,10 @@ function readSavedState() {
     ) {
       throw new Error('Invalid saved deck');
     }
-    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
+    const bookmarks = Array.isArray(data.bookmarks)
+      ? [...new Set(data.bookmarks.filter((id) => typeof id === 'string' && data.cards.some((card) => card.id === id)))]
+      : [];
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
   } catch {
     return { state: defaultState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
   }
@@ -73,6 +77,7 @@ function Icon({ name, size = 18, className = '' }) {
     shuffle: <><path d="M3 7h3c5 0 7 10 12 10h3" /><path d="m18 14 3 3-3 3" /><path d="M3 17h3c2 0 3.5-1.6 5-3.5M14 8.5C15.2 7.5 16.4 7 18 7h3" /><path d="m18 4 3 3-3 3" /></>,
     flip: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2" /></>,
     book: <><path d="M4 5.5c2.8-1 5.5-.5 8 1.2 2.5-1.7 5.2-2.2 8-1.2v13c-2.8-1-5.5-.5-8 1.2-2.5-1.7-5.2-2.2-8-1.2z" /><path d="M12 6.7v13" /></>,
+    bookmark: <path d="M6 4h12v17l-6-4-6 4z" />,
     moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
   };
@@ -85,6 +90,8 @@ function App() {
   const [source, setSource] = useState(saved.state.source);
   const [cards, setCards] = useState(saved.state.cards);
   const [index, setIndex] = useState(saved.state.index);
+  const [bookmarks, setBookmarks] = useState(saved.state.bookmarks);
+  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [fontSize, setFontSize] = useState(saved.state.fontSize);
   const [theme, setTheme] = useState(saved.state.theme);
   const [flipped, setFlipped] = useState(false);
@@ -94,16 +101,19 @@ function App() {
   const editorTabRef = useRef(null);
   const reviewTabRef = useRef(null);
   const flashcardRef = useRef(null);
+  const bookmarkedFilterRef = useRef(null);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, bookmarks }));
     } catch {
       setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
     }
-  }, [mode, source, cards, index, fontSize, theme]);
+  }, [mode, source, cards, index, fontSize, theme, bookmarks]);
 
-  const currentCard = cards[index];
+  const reviewCards = bookmarkedOnly ? cards.filter((card) => bookmarks.includes(card.id)) : cards;
+  const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
+  const reviewIndex = currentCard ? reviewCards.indexOf(currentCard) : -1;
 
   useEffect(() => {
     if (flashcardRef.current) flashcardRef.current.scrollTop = 0;
@@ -137,14 +147,43 @@ function App() {
     }
     setCards(result.cards);
     setIndex(0);
+    setBookmarks([]);
+    setBookmarkedOnly(false);
     setFlipped(false);
     setError('');
     selectTab('review');
   }
 
   function navigate(nextIndex) {
-    setIndex(nextIndex);
+    setIndex(cards.indexOf(reviewCards[nextIndex]));
     setFlipped(false);
+  }
+
+  function setReviewFilter(onlyBookmarks) {
+    setBookmarkedOnly(onlyBookmarks);
+    if (onlyBookmarks && !bookmarks.includes(cards[index]?.id)) {
+      const firstBookmark = cards.findIndex((card) => bookmarks.includes(card.id));
+      if (firstBookmark !== -1) setIndex(firstBookmark);
+    }
+    setFlipped(false);
+  }
+
+  function toggleBookmark() {
+    if (bookmarks.includes(currentCard.id)) {
+      const remaining = bookmarks.filter((id) => id !== currentCard.id);
+      setBookmarks(remaining);
+      if (bookmarkedOnly) {
+        const remainingCards = cards.filter((card) => remaining.includes(card.id));
+        if (remainingCards.length) {
+          setIndex(cards.indexOf(remainingCards[Math.min(reviewIndex, remainingCards.length - 1)]));
+        } else {
+          bookmarkedFilterRef.current?.focus();
+        }
+        setFlipped(false);
+      }
+    } else {
+      setBookmarks([...bookmarks, currentCard.id]);
+    }
   }
 
   function shuffle() {
@@ -154,7 +193,7 @@ function App() {
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     setCards(shuffled);
-    setIndex(0);
+    setIndex(bookmarkedOnly ? shuffled.findIndex((card) => bookmarks.includes(card.id)) : 0);
     setFlipped(false);
   }
 
@@ -190,6 +229,7 @@ function App() {
             <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? 'Separate each idea with a blank line.' : 'End each question with a question mark, then add its answer.'}</div>
             {error && <p id="input-error" className="error" role="alert">{error}</p>}
             <button type="button" className="generate-button" onClick={generate}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
+            {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck and its bookmarks.</p>}
             <div className="privacy-note"><span>✦</span> Just you and your ideas. Saved only in this browser.</div>
           </section>
 
@@ -199,6 +239,15 @@ function App() {
                 <h2 id="review-heading">Time to review</h2>
                 <span className="deck-count">{cards.length} {cards.length === 1 ? 'CARD' : 'CARDS'}</span>
               </div>
+              {cards.length > 0 && (
+                <div className="review-toolbar">
+                  <div className="review-filters" role="group" aria-label="Review cards">
+                    <button type="button" aria-pressed={!bookmarkedOnly} onClick={() => setReviewFilter(false)}>All cards</button>
+                    <button ref={bookmarkedFilterRef} type="button" aria-pressed={bookmarkedOnly} onClick={() => setReviewFilter(true)}>Bookmarked ({bookmarks.length})</button>
+                  </div>
+                  {currentCard && <button type="button" className="bookmark-button" aria-pressed={bookmarks.includes(currentCard.id)} onClick={toggleBookmark}><Icon name="bookmark" size={16} /> Bookmark</button>}
+                </div>
+              )}
               {currentCard && (
                 <div className="font-controls" role="group" aria-label="Flashcard text size">
                   <span>Text size</span>
@@ -211,18 +260,23 @@ function App() {
 
             {currentCard ? (
               <>
-                <div className="review-meta"><span>YOUR STUDY DECK</span><span>{String(index + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}</span></div>
+                <div className="review-meta"><span>{bookmarkedOnly ? 'BOOKMARKED CARDS' : 'YOUR STUDY DECK'}</span><span>{String(reviewIndex + 1).padStart(2, '0')} / {String(reviewCards.length).padStart(2, '0')}</span></div>
                 <button ref={flashcardRef} type="button" className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped(!flipped)} aria-label={`${flipped ? 'Answer' : 'Question'}: ${flipped ? currentCard.back : currentCard.front}. Click to flip card.`}>
                   <span className="card-top"><span><span className="card-dot" /> {flipped ? 'THE ANSWER' : 'THINK ABOUT IT'}</span><Icon name="spark" size={19} /></span>
                   <span className="card-content" style={{ fontSize: `${fontSize}px` }}>{flipped ? currentCard.back : currentCard.front}</span>
                   <span className="card-bottom"><span>✳</span><span><Icon name="flip" size={15} /> CLICK TO FLIP</span></span>
                 </button>
-                <div className="progress-track" aria-label={`Card ${index + 1} of ${cards.length}`}><span style={{ width: `${((index + 1) / cards.length) * 100}%` }} /></div>
+                <div className="progress-track" aria-label={`Card ${reviewIndex + 1} of ${reviewCards.length}`}><span style={{ width: `${((reviewIndex + 1) / reviewCards.length) * 100}%` }} /></div>
                 <div className="review-controls">
-                  <button type="button" className="shuffle-button" onClick={shuffle} disabled={cards.length < 2}><Icon name="shuffle" size={17} /> Shuffle</button>
-                  <div className="pagination"><button type="button" aria-label="Previous card" onClick={() => navigate(index - 1)} disabled={index === 0}><Icon name="back" /></button><span>{index + 1} <span>/</span> {cards.length}</span><button type="button" aria-label="Next card" onClick={() => navigate(index + 1)} disabled={index === cards.length - 1}><Icon name="arrow" /></button></div>
+                  <button type="button" className="shuffle-button" onClick={shuffle} disabled={reviewCards.length < 2}><Icon name="shuffle" size={17} /> Shuffle</button>
+                  <div className="pagination"><button type="button" aria-label="Previous card" onClick={() => navigate(reviewIndex - 1)} disabled={reviewIndex === 0}><Icon name="back" /></button><span>{reviewIndex + 1} <span>/</span> {reviewCards.length}</span><button type="button" aria-label="Next card" onClick={() => navigate(reviewIndex + 1)} disabled={reviewIndex === reviewCards.length - 1}><Icon name="arrow" /></button></div>
                 </div>
               </>
+            ) : bookmarkedOnly ? (
+              <div className="empty-review" role="status">
+                <h3>No bookmarks yet.</h3>
+                <p>Switch to All cards and bookmark cards you want to revisit.</p>
+              </div>
             ) : (
               <div className="empty-review">
                 <div className="empty-art" aria-hidden="true"><div className="paper paper-back" /><div className="paper paper-middle" /><div className="paper paper-front"><span className="paper-star">✳</span><i /><i /><i /></div><span className="art-spark art-spark-one">✦</span><span className="art-spark art-spark-two">✳</span></div>

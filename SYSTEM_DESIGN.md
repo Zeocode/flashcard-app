@@ -12,14 +12,14 @@ server, or external data dependency.
 2. Generate a deck, correcting the input if no valid cards can be made.
    Successful generation opens the flashcards tab.
 3. Flip cards to reveal their content, move between cards, shuffle the deck,
-   or adjust flashcard text size with the up and down buttons.
+   bookmark cards for focused review, or adjust flashcard text size with the
+   up and down buttons.
 4. Switch between the input and flashcards tabs to edit or review the deck.
 
-The current source, selected mode, generated cards, review position, text size,
-and light or dark theme are
-saved in browser local storage. Generating a new deck replaces the current
-deck. Data remains local to the browser and can be removed by clearing site
-data.
+The current source, selected mode, generated cards, bookmarks, review position,
+text size, and light or dark theme are saved in browser local storage.
+Generating a new deck replaces the current deck and its bookmarks. Data remains
+local to the browser and can be removed by clearing site data.
 
 ## Input and card model
 
@@ -43,7 +43,9 @@ back. Empty input and invalid Q&A do not replace the existing deck.
 - **Parsing module:** Pure functions convert normalized input into cards and
   return actionable errors. This keeps parsing independent from React.
 - **App state:** React owns the editor, deck, review position, and revealed
-  state. Shuffle rearranges the existing cards without changing their content.
+  state. Bookmarks use card IDs and the review filter selects a subset without
+  removing cards. Shuffle rearranges the existing cards without changing their
+  content or bookmarks.
 - **Theme:** The initial theme follows the device preference unless a previous
   selection is saved. The theme toggle is available on both screens.
 - **Persistence:** A versioned local-storage record is read at startup and

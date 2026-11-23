@@ -10,6 +10,9 @@ Use the up and down arrows above a flashcard to adjust its text size; the
 setting is saved in your browser.
 Use the theme button next to the tabs to switch between light and dark mode.
 The initial theme follows your device preference; your selection is saved.
+Use **Bookmark** while reviewing a card, then select **Bookmarked** to review
+only saved cards. Bookmarks persist with the current deck across reloads and
+shuffles. Creating a new deck replaces the current deck and its bookmarks.
 
 ## Get started
 

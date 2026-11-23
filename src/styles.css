@@ -57,12 +57,18 @@ textarea::placeholder { color: #b5bcb1; }
 .generate-button:hover { background: #354d34; }
 .generate-button span { display: flex; align-items: center; gap: 10px; }
 .privacy-note { color: #a3aa9f; text-align: center; margin-top: 15px; font-size: 10px; }
+.replace-note { color: #788273; text-align: center; margin-top: 12px; font-size: 11px; }
 .privacy-note span { color: #a8bb99; margin-right: 4px; }
 .deck-count { background: #f3f6ef; color: #819478; font-size: 9px; letter-spacing: .9px; font-weight: 700; padding: 8px 10px; border-radius: 4px; }
 .review { display: flex; flex-direction: column; }
 .review-heading, .review-title { display: flex; align-items: center; gap: 12px; }
-.review-heading { justify-content: space-between; flex-wrap: wrap; }
+.review-heading { flex-wrap: wrap; gap: 8px 12px; }
 .review-title h2 { margin: 0; font-size: 22px; }
+.review-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.review-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-filters button, .bookmark-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 1px solid #dfe7db; border-radius: 5px; background: #fff; color: #52674b; padding: 8px 10px; font-size: 11px; font-weight: 700; }
+.review-filters button[aria-pressed="true"], .bookmark-button[aria-pressed="true"] { background: #e8f1e4; border-color: #9bb18d; color: #354d34; }
+.bookmark-button[aria-pressed="true"] svg { fill: currentColor; }
 .empty-review { flex: 1; min-height: 0; overflow-y: auto; display: flex; align-items: center; flex-direction: column; text-align: center; }
 .empty-review::before, .empty-review::after { content: ''; margin: auto; }
 .empty-art { width: 210px; height: 200px; position: relative; margin-bottom: 16px; }
@@ -78,7 +84,7 @@ textarea::placeholder { color: #b5bcb1; }
 .empty-review p { color: #a2a99e; font-size: 12px; line-height: 1.8; margin-top: 10px; }
 .empty-tag { color: #9aab90; font-size: 9px; font-weight: 700; letter-spacing: 1px; background: #f5f8f2; padding: 9px 11px; border-radius: 4px; margin-top: 22px; }
 .empty-tag span { margin-right: 5px; }
-.font-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: #66745f; font-size: 11px; font-weight: 700; }
+.font-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; color: #66745f; font-size: 11px; font-weight: 700; }
 .font-controls button { display: grid; place-items: center; width: 36px; height: 36px; color: #71836a; border: 1px solid #e7ebe3; background: #fff; border-radius: 5px; }
 .font-controls button:disabled { opacity: .4; }
 .font-controls output { min-width: 32px; text-align: center; }
@@ -108,6 +114,9 @@ textarea::placeholder { color: #b5bcb1; }
 [data-theme="dark"] .shuffle-button, [data-theme="dark"] .pagination button {
   color: #d3ddcf; background: #222b23; border-color: #3e4c3e;
 }
+[data-theme="dark"] .review-filters button, [data-theme="dark"] .bookmark-button { color: #d3ddcf; background: #222b23; border-color: #536e50; }
+[data-theme="dark"] .review-filters button[aria-pressed="true"], [data-theme="dark"] .bookmark-button[aria-pressed="true"] { color: #eff8eb; background: #344735; border-color: #839f7a; }
+[data-theme="dark"] .replace-note { color: #b0bcae; }
 [data-theme="dark"] .screen-tabs button span { color: #d3ddcf; }
 [data-theme="dark"] .screen-tabs button[aria-selected="true"],
 [data-theme="dark"] .mode.active, [data-theme="dark"] .theme-toggle:hover {
