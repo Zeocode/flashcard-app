@@ -33,10 +33,15 @@ const initialState = {
   fontSize: DEFAULT_FONT_SIZE,
 };
 
+function defaultTheme() {
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 function readSavedState() {
+  const defaultState = { ...initialState, theme: defaultTheme() };
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (!saved) return { state: initialState, warning: '' };
+    if (!saved) return { state: defaultState, warning: '' };
     const data = JSON.parse(saved);
     if (
       data.version !== 1 ||
@@ -52,9 +57,9 @@ function readSavedState() {
     ) {
       throw new Error('Invalid saved deck');
     }
-    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE }, warning: '' };
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
   } catch {
-    return { state: initialState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
+    return { state: defaultState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
   }
 }
 
@@ -68,6 +73,8 @@ function Icon({ name, size = 18, className = '' }) {
     shuffle: <><path d="M3 7h3c5 0 7 10 12 10h3" /><path d="m18 14 3 3-3 3" /><path d="M3 17h3c2 0 3.5-1.6 5-3.5M14 8.5C15.2 7.5 16.4 7 18 7h3" /><path d="m18 4 3 3-3 3" /></>,
     flip: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2" /></>,
     book: <><path d="M4 5.5c2.8-1 5.5-.5 8 1.2 2.5-1.7 5.2-2.2 8-1.2v13c-2.8-1-5.5-.5-8 1.2-2.5-1.7-5.2-2.2-8-1.2z" /><path d="M12 6.7v13" /></>,
+    moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
   };
   return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
@@ -79,6 +86,7 @@ function App() {
   const [cards, setCards] = useState(saved.state.cards);
   const [index, setIndex] = useState(saved.state.index);
   const [fontSize, setFontSize] = useState(saved.state.fontSize);
+  const [theme, setTheme] = useState(saved.state.theme);
   const [flipped, setFlipped] = useState(false);
   const [error, setError] = useState('');
   const [storageWarning, setStorageWarning] = useState(saved.warning);
@@ -89,11 +97,11 @@ function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme }));
     } catch {
       setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
     }
-  }, [mode, source, cards, index, fontSize]);
+  }, [mode, source, cards, index, fontSize, theme]);
 
   const currentCard = cards[index];
 
@@ -151,12 +159,15 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme}>
       <main>
         <div className="workspace">
-          <div className="screen-tabs" role="tablist" aria-label="Study screens" onKeyDown={handleTabKeyDown}>
-            <button ref={editorTabRef} type="button" role="tab" id="editor-tab" aria-selected={activeTab === 'editor'} aria-controls="editor-panel" tabIndex={activeTab === 'editor' ? 0 : -1} onClick={() => selectTab('editor')}>01 <span>Paste your content</span></button>
-            <button ref={reviewTabRef} type="button" role="tab" id="review-tab" aria-selected={activeTab === 'review'} aria-controls="review-panel" tabIndex={activeTab === 'review' ? 0 : -1} onClick={() => selectTab('review')}>02 <span>Review flashcards</span></button>
+          <div className="top-controls">
+            <div className="screen-tabs" role="tablist" aria-label="Study screens" onKeyDown={handleTabKeyDown}>
+              <button ref={editorTabRef} type="button" role="tab" id="editor-tab" aria-selected={activeTab === 'editor'} aria-controls="editor-panel" tabIndex={activeTab === 'editor' ? 0 : -1} onClick={() => selectTab('editor')}>01 <span>Paste your content</span></button>
+              <button ref={reviewTabRef} type="button" role="tab" id="review-tab" aria-selected={activeTab === 'review'} aria-controls="review-panel" tabIndex={activeTab === 'review' ? 0 : -1} onClick={() => selectTab('review')}>02 <span>Review flashcards</span></button>
+            </div>
+            <button type="button" className="theme-toggle" aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}><Icon name={theme === 'light' ? 'moon' : 'sun'} size={19} /></button>
           </div>
           <section id="editor-panel" className="editor panel" role="tabpanel" aria-labelledby="editor-tab" hidden={activeTab !== 'editor'}>
             <div className="section-heading">

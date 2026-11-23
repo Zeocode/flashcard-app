@@ -12,14 +12,17 @@ button, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, textarea:focus-visible { outline: 3px solid #a7be87; outline-offset: 3px; }
 button:disabled { cursor: not-allowed; }
-.app-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+.app-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #f7f7f2; }
 .card-dot { width: 7px; height: 7px; border-radius: 50%; background: #a7bc91; display: inline-block; }
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 24px; }
 .section-kicker { color: #809373; font-size: 10px; font-weight: 700; letter-spacing: 1.55px; }
 h2, h3, p { margin: 0; }
 h2, h3 { font-family: Georgia, serif; font-weight: 400; }
 .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.screen-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.top-controls { display: flex; gap: 8px; margin-bottom: 16px; }
+.screen-tabs { flex: 1; min-width: 0; display: flex; gap: 8px; }
+.theme-toggle { flex-shrink: 0; display: grid; place-items: center; width: 48px; color: #64705e; background: #fff; border: 1px solid #e4e9df; border-radius: 7px; }
+.theme-toggle:hover { background: #edf4e9; }
 .screen-tabs button { flex: 1; border: 1px solid #e4e9df; border-radius: 7px; background: #fff; color: #8d9988; padding: 14px; font-size: 11px; font-weight: 700; text-align: left; }
 .screen-tabs button span { margin-left: 8px; color: #64705e; font-size: 13px; }
 .screen-tabs button[aria-selected="true"] { border-color: #9bb18d; background: #edf4e9; color: #6a8760; }
@@ -98,6 +101,43 @@ textarea::placeholder { color: #b5bcb1; }
 .pagination button { height: 36px; width: 36px; display: grid; place-items: center; }
 .pagination button:disabled, .shuffle-button:disabled { opacity: .4; }
 .storage-warning { margin-top: 15px; color: #a14c3a; font-size: 12px; }
+
+[data-theme="dark"] { color-scheme: dark; color: #e7ede3; background: #151a16; }
+[data-theme="dark"] .panel, [data-theme="dark"] .screen-tabs button, [data-theme="dark"] .theme-toggle,
+[data-theme="dark"] .mode, [data-theme="dark"] .font-controls button,
+[data-theme="dark"] .shuffle-button, [data-theme="dark"] .pagination button {
+  color: #d3ddcf; background: #222b23; border-color: #3e4c3e;
+}
+[data-theme="dark"] .screen-tabs button span { color: #d3ddcf; }
+[data-theme="dark"] .screen-tabs button[aria-selected="true"],
+[data-theme="dark"] .mode.active, [data-theme="dark"] .theme-toggle:hover {
+  background: #344735; border-color: #839f7a; color: #dcebd4;
+}
+[data-theme="dark"] .screen-tabs button[aria-selected="true"] span { color: #eff8eb; }
+[data-theme="dark"] .heading-icon, [data-theme="dark"] .mode-icon, [data-theme="dark"] .deck-count,
+[data-theme="dark"] .empty-tag { background: #344735; color: #c3d9b8; }
+[data-theme="dark"] .section-kicker, [data-theme="dark"] .text-button,
+[data-theme="dark"] .card-top, [data-theme="dark"] .card-bottom,
+[data-theme="dark"] .font-controls, [data-theme="dark"] .pagination,
+[data-theme="dark"] .input-heading label, [data-theme="dark"] .review-meta { color: #bdcfb4; }
+[data-theme="dark"] .section-description, [data-theme="dark"] .mode small,
+[data-theme="dark"] .input-hint, [data-theme="dark"] .privacy-note,
+[data-theme="dark"] .empty-review p { color: #b0bcae; }
+[data-theme="dark"] textarea { color: #e7ede3; background: #19211b; border-color: #485849; }
+[data-theme="dark"] textarea::placeholder { color: #a2b09f; }
+[data-theme="dark"] .error { color: #ffd2c6; background: #633b32; }
+[data-theme="dark"] .storage-warning { color: #ffc0ae; }
+[data-theme="dark"] .generate-button { background: #a9c59e; color: #18251a; }
+[data-theme="dark"] .generate-button:hover { background: #bed6b5; }
+[data-theme="dark"] .flashcard { background: #293a2b; border-color: #536e50; color: #eff8eb; }
+[data-theme="dark"] .flashcard:hover { background: #314633; }
+[data-theme="dark"] .flashcard.is-flipped { background: #3a3729; border-color: #756d50; }
+[data-theme="dark"] .progress-track { background: #3c493c; }
+[data-theme="dark"] .paper-back { background: #344735; }
+[data-theme="dark"] .paper-middle { background: #28372a; border-color: #536e50; }
+[data-theme="dark"] .paper-front { background: #222b23; border-color: #536e50; }
+[data-theme="dark"] .paper i { background: #536e50; }
+
 @media (max-width: 800px) {
   main { padding: 16px; }
 }
@@ -107,4 +147,7 @@ textarea::placeholder { color: #b5bcb1; }
   .mode-icon { width: 27px; height: 27px; }
   .mode small { font-size: 9px; }
   .mode-radio { width: 12px; height: 12px; }
+  .screen-tabs button { padding: 10px 6px; }
+  .screen-tabs button span { margin-left: 3px; font-size: 11px; }
+  .theme-toggle { width: 40px; }
 }

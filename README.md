@@ -8,6 +8,8 @@ Use the **Paste your content** and **Review flashcards** tabs to switch
 between editing and reviewing. Creating a deck opens the review tab.
 Use the up and down arrows above a flashcard to adjust its text size; the
 setting is saved in your browser.
+Use the theme button next to the tabs to switch between light and dark mode.
+The initial theme follows your device preference; your selection is saved.
 
 ## Get started
 
