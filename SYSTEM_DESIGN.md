@@ -1,0 +1,54 @@
+# Flashcards system design
+
+## Goal
+
+Turn pasted notes or question-and-answer text into a deck that can be reviewed
+one card at a time. The app runs entirely in the browser; it has no account,
+server, or external data dependency.
+
+## User flow
+
+1. Select Notes or Q&A and paste source text.
+2. Generate a deck, correcting the input if no valid cards can be made.
+   Successful generation opens the flashcards tab.
+3. Flip cards to reveal their content, move between cards, shuffle the deck,
+   or adjust flashcard text size with the up and down buttons.
+4. Switch between the input and flashcards tabs to edit or review the deck.
+
+The current source, selected mode, generated cards, review position, and text size are
+saved in browser local storage. Generating a new deck replaces the current
+deck. Data remains local to the browser and can be removed by clearing site
+data.
+
+## Input and card model
+
+- **Notes:** Each non-empty block separated by one or more blank lines becomes
+  one card. The first line is the front; the remaining lines are the back. A
+  single-line block uses a short preview on the front and the full text on the
+  back.
+- **Q&A:** A question starts on a line containing a question mark. Text through
+  the first question mark is the front; text after it and subsequent lines up
+  to the next question are the answer. Blank lines are optional. A leading
+  `Q:` or `A:` is removed. An incomplete question is reported rather than
+  silently discarded, and text before the first question is invalid.
+
+Cards have a stable ID for the lifetime of a generated deck, a front, and a
+back. Empty input and invalid Q&A do not replace the existing deck.
+
+## Architecture
+
+- **React UI:** A responsive editor and review interface, with accessible
+  buttons, labeled input, status messages, and keyboard-operable controls.
+- **Parsing module:** Pure functions convert normalized input into cards and
+  return actionable errors. This keeps parsing independent from React.
+- **App state:** React owns the editor, deck, review position, and revealed
+  state. Shuffle rearranges the existing cards without changing their content.
+- **Persistence:** A versioned local-storage record is read at startup and
+  written when persisted state changes. Unavailable or malformed storage must
+  not prevent the app from working; the UI informs the user when saving fails.
+
+## Validation
+
+Use focused tests for notes and Q&A parsing, including line endings, blank
+lines, inline answers, and invalid input. Build the production bundle to
+validate the React application and its dependencies.

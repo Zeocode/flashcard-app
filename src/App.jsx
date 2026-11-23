@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from 'react';
+import { parseCards } from './parser.js';
+
+const STORAGE_KEY = 'margin-flashcards-v1';
+const MIN_FONT_SIZE = 14;
+const MAX_FONT_SIZE = 30;
+const FONT_SIZE_STEP = 2;
+const DEFAULT_FONT_SIZE = 18;
+const EXAMPLES = {
+  notes: `The Feynman technique
+Explain a concept in simple terms as if you were teaching it to someone else. Identify gaps, revisit the material, and simplify.
+
+Active recall
+Test yourself on what you know instead of passively rereading. Retrieving information strengthens your memory.
+
+Spaced repetition
+Review information at increasing intervals over time to make it stick for the long run.`,
+  qna: `What is active recall?
+The practice of retrieving information from memory instead of simply rereading it.
+
+Why does spaced repetition work?
+It revisits information at increasing intervals, just as you're about to forget it.
+
+What is the Feynman technique?
+Explaining an idea simply to find and fill gaps in your understanding.`,
+};
+
+const initialState = {
+  mode: 'notes',
+  source: '',
+  cards: [],
+  index: 0,
+  fontSize: DEFAULT_FONT_SIZE,
+};
+
+function readSavedState() {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (!saved) return { state: initialState, warning: '' };
+    const data = JSON.parse(saved);
+    if (
+      data.version !== 1 ||
+      !['notes', 'qna'].includes(data.mode) ||
+      typeof data.source !== 'string' ||
+      !Array.isArray(data.cards) ||
+      !data.cards.every((card) => card && typeof card.id === 'string' && typeof card.front === 'string' && typeof card.back === 'string') ||
+      (data.fontSize !== undefined && (!Number.isInteger(data.fontSize) || data.fontSize < MIN_FONT_SIZE || data.fontSize > MAX_FONT_SIZE || (data.fontSize - MIN_FONT_SIZE) % FONT_SIZE_STEP !== 0)) ||
+      !Number.isInteger(data.index) ||
+      data.index < 0 ||
+      (data.cards.length > 0 && data.index >= data.cards.length) ||
+      (data.cards.length === 0 && data.index !== 0)
+    ) {
+      throw new Error('Invalid saved deck');
+    }
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE }, warning: '' };
+  } catch {
+    return { state: initialState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
+  }
+}
+
+function Icon({ name, size = 18, className = '' }) {
+  const paths = {
+    spark: <><path d="M12 3l1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3z" /><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15z" /></>,
+    arrow: <><path d="M5 12h14" /><path d="m14 7 5 5-5 5" /></>,
+    back: <><path d="M19 12H5" /><path d="m10 7-5 5 5 5" /></>,
+    up: <><path d="M12 19V5" /><path d="m7 10 5-5 5 5" /></>,
+    down: <><path d="M12 5v14" /><path d="m7 14 5 5 5-5" /></>,
+    shuffle: <><path d="M3 7h3c5 0 7 10 12 10h3" /><path d="m18 14 3 3-3 3" /><path d="M3 17h3c2 0 3.5-1.6 5-3.5M14 8.5C15.2 7.5 16.4 7 18 7h3" /><path d="m18 4 3 3-3 3" /></>,
+    flip: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2" /></>,
+    book: <><path d="M4 5.5c2.8-1 5.5-.5 8 1.2 2.5-1.7 5.2-2.2 8-1.2v13c-2.8-1-5.5-.5-8 1.2-2.5-1.7-5.2-2.2-8-1.2z" /><path d="M12 6.7v13" /></>,
+  };
+  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
+function App() {
+  const [saved] = useState(readSavedState);
+  const [mode, setMode] = useState(saved.state.mode);
+  const [source, setSource] = useState(saved.state.source);
+  const [cards, setCards] = useState(saved.state.cards);
+  const [index, setIndex] = useState(saved.state.index);
+  const [fontSize, setFontSize] = useState(saved.state.fontSize);
+  const [flipped, setFlipped] = useState(false);
+  const [error, setError] = useState('');
+  const [storageWarning, setStorageWarning] = useState(saved.warning);
+  const [activeTab, setActiveTab] = useState('editor');
+  const editorTabRef = useRef(null);
+  const reviewTabRef = useRef(null);
+  const flashcardRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize }));
+    } catch {
+      setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
+    }
+  }, [mode, source, cards, index, fontSize]);
+
+  const currentCard = cards[index];
+
+  useEffect(() => {
+    if (flashcardRef.current) flashcardRef.current.scrollTop = 0;
+  }, [currentCard, flipped]);
+
+  function changeMode(nextMode) {
+    setMode(nextMode);
+    setError('');
+  }
+
+  function selectTab(tab) {
+    setActiveTab(tab);
+    (tab === 'editor' ? editorTabRef : reviewTabRef).current?.focus();
+  }
+
+  function handleTabKeyDown(event) {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      selectTab(activeTab === 'editor' ? 'review' : 'editor');
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      selectTab(event.key === 'Home' ? 'editor' : 'review');
+    }
+  }
+
+  function generate() {
+    const result = parseCards(mode, source);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setCards(result.cards);
+    setIndex(0);
+    setFlipped(false);
+    setError('');
+    selectTab('review');
+  }
+
+  function navigate(nextIndex) {
+    setIndex(nextIndex);
+    setFlipped(false);
+  }
+
+  function shuffle() {
+    const shuffled = [...cards];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    setCards(shuffled);
+    setIndex(0);
+    setFlipped(false);
+  }
+
+  return (
+    <div className="app-shell">
+      <main>
+        <div className="workspace">
+          <div className="screen-tabs" role="tablist" aria-label="Study screens" onKeyDown={handleTabKeyDown}>
+            <button ref={editorTabRef} type="button" role="tab" id="editor-tab" aria-selected={activeTab === 'editor'} aria-controls="editor-panel" tabIndex={activeTab === 'editor' ? 0 : -1} onClick={() => selectTab('editor')}>01 <span>Paste your content</span></button>
+            <button ref={reviewTabRef} type="button" role="tab" id="review-tab" aria-selected={activeTab === 'review'} aria-controls="review-panel" tabIndex={activeTab === 'review' ? 0 : -1} onClick={() => selectTab('review')}>02 <span>Review flashcards</span></button>
+          </div>
+          <section id="editor-panel" className="editor panel" role="tabpanel" aria-labelledby="editor-tab" hidden={activeTab !== 'editor'}>
+            <div className="section-heading">
+              <div><div className="section-kicker">01 / THE INPUT</div><h2 id="create-heading">Let’s make a deck</h2></div>
+              <span className="heading-icon"><Icon name="spark" size={20} /></span>
+            </div>
+            <p className="section-description">First things first. What are we working with?</p>
+
+            <div className="mode-selector" role="group" aria-label="Content type">
+              <button type="button" className={mode === 'notes' ? 'mode active' : 'mode'} aria-pressed={mode === 'notes'} onClick={() => changeMode('notes')}>
+                <span className="mode-icon"><Icon name="book" size={18} /></span><span><strong>Notes</strong><small>Ideas & concepts</small></span><span className="mode-radio" />
+              </button>
+              <button type="button" className={mode === 'qna' ? 'mode active' : 'mode'} aria-pressed={mode === 'qna'} onClick={() => changeMode('qna')}>
+                <span className="mode-icon question-icon">?</span><span><strong>Q & A</strong><small>Questions & answers</small></span><span className="mode-radio" />
+              </button>
+            </div>
+
+            <div className="input-heading"><label htmlFor="source">{mode === 'notes' ? 'YOUR NOTES' : 'YOUR QUESTIONS & ANSWERS'}</label><button className="text-button" type="button" onClick={() => { setSource(EXAMPLES[mode]); setError(''); }}>Try an example <span>↗</span></button></div>
+            <textarea id="source" value={source} onChange={(event) => { setSource(event.target.value); setError(''); }} placeholder={mode === 'notes' ? 'Paste your notes here...\n\nPut a blank line between each idea.' : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby="input-hint input-error" />
+            <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? 'Separate each idea with a blank line.' : 'End each question with a question mark, then add its answer.'}</div>
+            {error && <p id="input-error" className="error" role="alert">{error}</p>}
+            <button type="button" className="generate-button" onClick={generate}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
+            <div className="privacy-note"><span>✦</span> Just you and your ideas. Saved only in this browser.</div>
+          </section>
+
+          <section id="review-panel" className="review panel" role="tabpanel" aria-labelledby="review-tab" hidden={activeTab !== 'review'}>
+            <div className="review-heading">
+              <div className="review-title">
+                <h2 id="review-heading">Time to review</h2>
+                <span className="deck-count">{cards.length} {cards.length === 1 ? 'CARD' : 'CARDS'}</span>
+              </div>
+              {currentCard && (
+                <div className="font-controls" role="group" aria-label="Flashcard text size">
+                  <span>Text size</span>
+                  <button type="button" aria-label="Decrease flashcard text size" onClick={() => setFontSize((size) => Math.max(MIN_FONT_SIZE, size - FONT_SIZE_STEP))} disabled={fontSize === MIN_FONT_SIZE}><Icon name="down" size={16} /></button>
+                  <output aria-live="polite">{fontSize}px</output>
+                  <button type="button" aria-label="Increase flashcard text size" onClick={() => setFontSize((size) => Math.min(MAX_FONT_SIZE, size + FONT_SIZE_STEP))} disabled={fontSize === MAX_FONT_SIZE}><Icon name="up" size={16} /></button>
+                </div>
+              )}
+            </div>
+
+            {currentCard ? (
+              <>
+                <div className="review-meta"><span>YOUR STUDY DECK</span><span>{String(index + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}</span></div>
+                <button ref={flashcardRef} type="button" className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped(!flipped)} aria-label={`${flipped ? 'Answer' : 'Question'}: ${flipped ? currentCard.back : currentCard.front}. Click to flip card.`}>
+                  <span className="card-top"><span><span className="card-dot" /> {flipped ? 'THE ANSWER' : 'THINK ABOUT IT'}</span><Icon name="spark" size={19} /></span>
+                  <span className="card-content" style={{ fontSize: `${fontSize}px` }}>{flipped ? currentCard.back : currentCard.front}</span>
+                  <span className="card-bottom"><span>✳</span><span><Icon name="flip" size={15} /> CLICK TO FLIP</span></span>
+                </button>
+                <div className="progress-track" aria-label={`Card ${index + 1} of ${cards.length}`}><span style={{ width: `${((index + 1) / cards.length) * 100}%` }} /></div>
+                <div className="review-controls">
+                  <button type="button" className="shuffle-button" onClick={shuffle} disabled={cards.length < 2}><Icon name="shuffle" size={17} /> Shuffle</button>
+                  <div className="pagination"><button type="button" aria-label="Previous card" onClick={() => navigate(index - 1)} disabled={index === 0}><Icon name="back" /></button><span>{index + 1} <span>/</span> {cards.length}</span><button type="button" aria-label="Next card" onClick={() => navigate(index + 1)} disabled={index === cards.length - 1}><Icon name="arrow" /></button></div>
+                </div>
+              </>
+            ) : (
+              <div className="empty-review">
+                <div className="empty-art" aria-hidden="true"><div className="paper paper-back" /><div className="paper paper-middle" /><div className="paper paper-front"><span className="paper-star">✳</span><i /><i /><i /></div><span className="art-spark art-spark-one">✦</span><span className="art-spark art-spark-two">✳</span></div>
+                <h3>A fresh start awaits.</h3>
+                <p>Your flashcards will show up here.<br />Go on, give your ideas a home.</p>
+                <span className="empty-tag"><span>✦</span> READY WHEN YOU ARE</span>
+              </div>
+            )}
+          </section>
+        </div>
+        {storageWarning && <p className="storage-warning" role="status">{storageWarning}</p>}
+      </main>
+    </div>
+  );
+}
+
+export default App;
