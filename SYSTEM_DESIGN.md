@@ -9,6 +9,8 @@ server, or external data dependency.
 ## User flow
 
 1. Select Notes or Q&A and paste source text.
+   Alternatively, load a `.txt` or `.md` file into the editor; Markdown
+   selects Notes and heading-based parsing. Files are read locally.
 2. Generate a deck, correcting the input if no valid cards can be made.
    Successful generation opens the flashcards tab.
 3. Flip cards to reveal their content, move between cards, shuffle the deck,
@@ -18,6 +20,7 @@ server, or external data dependency.
 
 The current source, selected mode, generated cards, bookmarks, review position,
 text size, and light or dark theme are saved in browser local storage.
+The notes format is saved with the source.
 Generating a new deck replaces the current deck and its bookmarks. Data remains
 local to the browser and can be removed by clearing site data.
 
@@ -27,6 +30,10 @@ local to the browser and can be removed by clearing site data.
   one card. A single blank line remains within the block. The first line is
   the front; the remaining lines are the back. A single-line block appears on
   both sides.
+- **Markdown notes:** Every ATX or setext heading starts a new card, regardless
+  of level. Its text is the front, and the lines up to the next heading are the
+  back. Headings in fenced code blocks are content. Nonblank text before the
+  first heading is rejected, and Markdown syntax in card content is preserved.
 - **Q&A:** A question starts on a line containing a question mark. Text through
   the first question mark is the front; text after it and subsequent lines up
   to the next question are the answer. Blank lines are optional. A leading

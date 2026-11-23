@@ -28,9 +28,20 @@ Open the local address printed by Vite. Run `npm test` for the parser tests and
 
 ## Input formats
 
+Upload a `.txt` or `.md` file using the editor. Its contents are loaded into
+the editor without replacing the existing deck until you create flashcards.
+Text files use the selected Notes or Q&A format. Markdown files select Notes
+and Markdown headings automatically. You can also select the Notes format
+manually for pasted content.
+
 For **Notes**, separate ideas with two blank lines. A single blank line stays
 within the same card. The first line is the front and the rest is the back.
 A single-line idea appears on both sides.
+
+For **Markdown notes**, every heading (including subheadings and underlined
+headings) starts a card, with the heading on the front and text up to the
+next heading on the back. Start the file with a heading. Headings inside
+fenced code blocks do not start cards; card text retains Markdown syntax.
 
 For **Q&A**, write each question on a line ending in `?`, followed by its
 answer. Answers can be on the same line or span multiple lines. A new line

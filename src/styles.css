@@ -46,6 +46,13 @@ h2 { font-size: 27px; letter-spacing: -.45px; margin-top: 8px; }
 .active .mode-radio { border: 4px solid #849d77; }
 .input-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .input-heading label, .review-meta { color: #7f887b; font-size: 9px; font-weight: 700; letter-spacing: 1.15px; }
+.input-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.file-control { position: relative; }
+.input-heading .file-upload { cursor: pointer; color: #52674b; font-size: 11px; letter-spacing: normal; }
+.file-control input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-control:focus-within { outline: 3px solid #a7be87; outline-offset: 3px; }
+.notes-format { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #64705e; font-size: 11px; font-weight: 700; }
+.notes-format select { font: inherit; color: inherit; background: #fff; border: 1px solid #e7eae3; border-radius: 5px; padding: 5px; }
 .text-button { color: #77926b; border: 0; background: none; font-size: 11px; font-weight: 700; padding: 4px 0; }
 .text-button span { font-size: 13px; }
 textarea { display: block; width: 100%; flex: 1; min-height: 100px; resize: none; border: 1px solid #e7eae3; background: #fcfcfa; border-radius: 7px; padding: 16px; color: #414b3f; font-size: 12px; line-height: 1.7; }
@@ -126,6 +133,7 @@ textarea::placeholder { color: #b5bcb1; }
 [data-theme="dark"] .heading-icon, [data-theme="dark"] .mode-icon, [data-theme="dark"] .deck-count,
 [data-theme="dark"] .empty-tag { background: #344735; color: #c3d9b8; }
 [data-theme="dark"] .section-kicker, [data-theme="dark"] .text-button,
+[data-theme="dark"] .input-heading .file-upload, [data-theme="dark"] .notes-format,
 [data-theme="dark"] .card-top, [data-theme="dark"] .card-bottom,
 [data-theme="dark"] .font-controls, [data-theme="dark"] .pagination,
 [data-theme="dark"] .input-heading label, [data-theme="dark"] .review-meta { color: #bdcfb4; }
@@ -133,6 +141,7 @@ textarea::placeholder { color: #b5bcb1; }
 [data-theme="dark"] .input-hint, [data-theme="dark"] .privacy-note,
 [data-theme="dark"] .empty-review p { color: #b0bcae; }
 [data-theme="dark"] textarea { color: #e7ede3; background: #19211b; border-color: #485849; }
+[data-theme="dark"] .notes-format select { background: #222b23; border-color: #536e50; }
 [data-theme="dark"] textarea::placeholder { color: #a2b09f; }
 [data-theme="dark"] .error { color: #ffd2c6; background: #633b32; }
 [data-theme="dark"] .storage-warning { color: #ffc0ae; }

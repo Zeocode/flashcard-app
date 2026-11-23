@@ -34,6 +34,7 @@ const initialState = {
   index: 0,
   fontSize: DEFAULT_FONT_SIZE,
   bookmarks: [],
+  notesFormat: 'text',
 };
 
 function defaultTheme() {
@@ -63,7 +64,7 @@ function readSavedState() {
     const bookmarks = Array.isArray(data.bookmarks)
       ? [...new Set(data.bookmarks.filter((id) => typeof id === 'string' && data.cards.some((card) => card.id === id)))]
       : [];
-    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
   } catch {
     return { state: defaultState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
   }
@@ -90,6 +91,8 @@ function App() {
   const [saved] = useState(readSavedState);
   const [mode, setMode] = useState(saved.state.mode);
   const [source, setSource] = useState(saved.state.source);
+  const [notesFormat, setNotesFormat] = useState(saved.state.notesFormat);
+  const [fileLoading, setFileLoading] = useState(false);
   const [cards, setCards] = useState(saved.state.cards);
   const [index, setIndex] = useState(saved.state.index);
   const [bookmarks, setBookmarks] = useState(saved.state.bookmarks);
@@ -104,14 +107,15 @@ function App() {
   const reviewTabRef = useRef(null);
   const flashcardRef = useRef(null);
   const bookmarkedFilterRef = useRef(null);
+  const fileRequestRef = useRef(0);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, bookmarks }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, bookmarks, notesFormat }));
     } catch {
       setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
     }
-  }, [mode, source, cards, index, fontSize, theme, bookmarks]);
+  }, [mode, source, cards, index, fontSize, theme, bookmarks, notesFormat]);
 
   const reviewCards = bookmarkedOnly ? cards.filter((card) => bookmarks.includes(card.id)) : cards;
   const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
@@ -124,6 +128,30 @@ function App() {
   function changeMode(nextMode) {
     setMode(nextMode);
     setError('');
+  }
+
+  async function importFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const request = ++fileRequestRef.current;
+    if (!/\.(txt|md)$/i.test(file.name)) {
+      setError('Choose a .txt or .md file.');
+      return;
+    }
+    setFileLoading(true);
+    setError('');
+    try {
+      const content = await file.text();
+      if (request !== fileRequestRef.current) return;
+      setSource(content);
+      setNotesFormat(/\.md$/i.test(file.name) ? 'markdown' : 'text');
+      if (/\.md$/i.test(file.name)) setMode('notes');
+    } catch {
+      if (request === fileRequestRef.current) setError('The file could not be read. Please try again.');
+    } finally {
+      if (request === fileRequestRef.current) setFileLoading(false);
+    }
   }
 
   function selectTab(tab) {
@@ -142,7 +170,7 @@ function App() {
   }
 
   function generate() {
-    const result = parseCards(mode, source);
+    const result = parseCards(mode, source, notesFormat);
     if (result.error) {
       setError(result.error);
       return;
@@ -218,19 +246,26 @@ function App() {
             <p className="section-description">First things first. What are we working with?</p>
 
             <div className="mode-selector" role="group" aria-label="Content type">
-              <button type="button" className={mode === 'notes' ? 'mode active' : 'mode'} aria-pressed={mode === 'notes'} onClick={() => changeMode('notes')}>
+              <button type="button" className={mode === 'notes' ? 'mode active' : 'mode'} aria-pressed={mode === 'notes'} onClick={() => changeMode('notes')} disabled={fileLoading}>
                 <span className="mode-icon"><Icon name="book" size={18} /></span><span><strong>Notes</strong><small>Ideas & concepts</small></span><span className="mode-radio" />
               </button>
-              <button type="button" className={mode === 'qna' ? 'mode active' : 'mode'} aria-pressed={mode === 'qna'} onClick={() => changeMode('qna')}>
+              <button type="button" className={mode === 'qna' ? 'mode active' : 'mode'} aria-pressed={mode === 'qna'} onClick={() => changeMode('qna')} disabled={fileLoading}>
                 <span className="mode-icon question-icon">?</span><span><strong>Q & A</strong><small>Questions & answers</small></span><span className="mode-radio" />
               </button>
             </div>
 
-            <div className="input-heading"><label htmlFor="source">{mode === 'notes' ? 'YOUR NOTES' : 'YOUR QUESTIONS & ANSWERS'}</label><button className="text-button" type="button" onClick={() => { setSource(EXAMPLES[mode]); setError(''); }}>Try an example <span>↗</span></button></div>
-            <textarea id="source" value={source} onChange={(event) => { setSource(event.target.value); setError(''); }} placeholder={mode === 'notes' ? 'Paste your notes here...\n\n\nPut two blank lines between each idea.' : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby="input-hint input-error" />
-            <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? 'Separate each idea with two blank lines.' : 'End each question with a question mark, then add its answer.'}</div>
+            <div className="input-heading">
+              <label htmlFor="source">{mode === 'notes' ? 'YOUR NOTES' : 'YOUR QUESTIONS & ANSWERS'}</label>
+              <div className="input-actions">
+                <span className="file-control"><label className="file-upload" htmlFor="file-upload">{fileLoading ? 'Reading file…' : 'Upload .txt or .md'}</label><input id="file-upload" type="file" accept=".txt,.md" onChange={importFile} disabled={fileLoading} /></span>
+                <button className="text-button" type="button" onClick={() => { fileRequestRef.current += 1; setFileLoading(false); setSource(EXAMPLES[mode]); setNotesFormat('text'); setError(''); }}>Try an example <span>↗</span></button>
+              </div>
+            </div>
+            {mode === 'notes' && <div className="notes-format"><label htmlFor="notes-format">Notes format</label><select id="notes-format" value={notesFormat} disabled={fileLoading} onChange={(event) => { setNotesFormat(event.target.value); setError(''); }}><option value="text">Plain text</option><option value="markdown">Markdown headings</option></select></div>}
+            <textarea id="source" value={source} onChange={(event) => { fileRequestRef.current += 1; setFileLoading(false); setSource(event.target.value); setError(''); }} placeholder={mode === 'notes' ? (notesFormat === 'markdown' ? '# Heading\nNotes for this card.\n\n## Next heading\nNotes for the next card.' : 'Paste your notes here...\n\n\nPut two blank lines between each idea.') : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby={error ? 'input-hint input-error' : 'input-hint'} />
+            <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? (notesFormat === 'markdown' ? 'Each Markdown heading starts a new card.' : 'Separate each idea with two blank lines.') : 'End each question with a question mark, then add its answer.'}</div>
             {error && <p id="input-error" className="error" role="alert">{error}</p>}
-            <button type="button" className="generate-button" onClick={generate}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
+            <button type="button" className="generate-button" onClick={generate} disabled={fileLoading}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
             {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck and its bookmarks.</p>}
             <div className="privacy-note"><span>✦</span> Just you and your ideas. Saved only in this browser.</div>
           </section>

@@ -18,6 +18,58 @@ export function parseNotes(input) {
   return { cards, error: '' };
 }
 
+export function parseMarkdown(input) {
+  const text = normalize(input);
+  if (!text) return { cards: [], error: 'Add some Markdown notes before creating your cards.' };
+
+  const lines = text.split('\n');
+  const cards = [];
+  let heading = '';
+  let body = [];
+  let fence = null;
+
+  function finishCard() {
+    if (heading) cards.push(makeCard(heading, body.join('\n').trim() || heading, cards.length));
+  }
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (fence) {
+      body.push(line);
+      const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+      if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
+      continue;
+    }
+
+    const openingFence = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (openingFence) {
+      if (!heading) return { cards: [], error: 'Start Markdown notes with a heading before adding content.' };
+      fence = openingFence[1];
+      body.push(line);
+      continue;
+    }
+
+    const atx = line.match(/^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$/);
+    const setext = !atx && line.trim() && i + 1 < lines.length && /^ {0,3}(?:=+|-+)[ \t]*$/.test(lines[i + 1]);
+    if (atx || setext) {
+      const nextHeading = atx ? (atx[2] || '').replace(/[ \t]+#+[ \t]*$/, '').trim() : line.trim();
+      if (!nextHeading) return { cards: [], error: 'Add text to every Markdown heading.' };
+      finishCard();
+      heading = nextHeading;
+      body = [];
+      if (setext) i += 1;
+    } else if (heading) {
+      body.push(line);
+    } else if (line.trim()) {
+      return { cards: [], error: 'Start Markdown notes with a heading before adding content.' };
+    }
+  }
+
+  if (!heading) return { cards: [], error: 'Add a Markdown heading to create a card.' };
+  finishCard();
+  return { cards, error: '' };
+}
+
 export function parseQuestions(input) {
   const text = normalize(input);
   if (!text) return { cards: [], error: 'Add some questions and answers before creating your cards.' };
@@ -55,6 +107,6 @@ export function parseQuestions(input) {
   return error ? { cards: [], error } : { cards, error: '' };
 }
 
-export function parseCards(mode, input) {
-  return mode === 'notes' ? parseNotes(input) : parseQuestions(input);
+export function parseCards(mode, input, notesFormat = 'text') {
+  return mode === 'notes' ? (notesFormat === 'markdown' ? parseMarkdown(input) : parseNotes(input)) : parseQuestions(input);
 }
