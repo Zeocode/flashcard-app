@@ -28,8 +28,9 @@ Open the local address printed by Vite. Run `npm test` for the parser tests and
 
 ## Input formats
 
-For **Notes**, separate ideas with a blank line. The first line is the front
-and the rest is the back. A single-line idea appears on both sides.
+For **Notes**, separate ideas with two blank lines. A single blank line stays
+within the same card. The first line is the front and the rest is the back.
+A single-line idea appears on both sides.
 
 For **Q&A**, write each question on a line ending in `?`, followed by its
 answer. Answers can be on the same line or span multiple lines. A new line

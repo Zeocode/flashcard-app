@@ -23,10 +23,10 @@ local to the browser and can be removed by clearing site data.
 
 ## Input and card model
 
-- **Notes:** Each non-empty block separated by one or more blank lines becomes
-  one card. The first line is the front; the remaining lines are the back. A
-  single-line block uses a short preview on the front and the full text on the
-  back.
+- **Notes:** Each non-empty block separated by two or more blank lines becomes
+  one card. A single blank line remains within the block. The first line is
+  the front; the remaining lines are the back. A single-line block appears on
+  both sides.
 - **Q&A:** A question starts on a line containing a question mark. Text through
   the first question mark is the front; text after it and subsequent lines up
   to the next question are the answer. Blank lines are optional. A leading

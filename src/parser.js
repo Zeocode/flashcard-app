@@ -8,12 +8,11 @@ export function parseNotes(input) {
   const text = normalize(input);
   if (!text) return { cards: [], error: 'Add some notes before creating your cards.' };
 
-  const cards = text.split(/\n\s*\n+/).map((block, index) => {
+  const cards = text.split(/\n(?:[^\S\n]*\n){2,}/).map((block, index) => {
     const lines = block.trim().split('\n');
     const firstLine = lines[0].trim();
     const remaining = lines.slice(1).join('\n').trim();
-    const preview = firstLine.length > 80 ? `${firstLine.slice(0, 77).trimEnd()}...` : firstLine;
-    return makeCard(remaining ? firstLine : preview, remaining || block.trim(), index);
+    return makeCard(firstLine, remaining || block.trim(), index);
   });
 
   return { cards, error: '' };

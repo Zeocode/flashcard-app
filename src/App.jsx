@@ -10,8 +10,10 @@ const EXAMPLES = {
   notes: `The Feynman technique
 Explain a concept in simple terms as if you were teaching it to someone else. Identify gaps, revisit the material, and simplify.
 
+
 Active recall
 Test yourself on what you know instead of passively rereading. Retrieving information strengthens your memory.
+
 
 Spaced repetition
 Review information at increasing intervals over time to make it stick for the long run.`,
@@ -225,8 +227,8 @@ function App() {
             </div>
 
             <div className="input-heading"><label htmlFor="source">{mode === 'notes' ? 'YOUR NOTES' : 'YOUR QUESTIONS & ANSWERS'}</label><button className="text-button" type="button" onClick={() => { setSource(EXAMPLES[mode]); setError(''); }}>Try an example <span>↗</span></button></div>
-            <textarea id="source" value={source} onChange={(event) => { setSource(event.target.value); setError(''); }} placeholder={mode === 'notes' ? 'Paste your notes here...\n\nPut a blank line between each idea.' : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby="input-hint input-error" />
-            <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? 'Separate each idea with a blank line.' : 'End each question with a question mark, then add its answer.'}</div>
+            <textarea id="source" value={source} onChange={(event) => { setSource(event.target.value); setError(''); }} placeholder={mode === 'notes' ? 'Paste your notes here...\n\n\nPut two blank lines between each idea.' : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby="input-hint input-error" />
+            <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? 'Separate each idea with two blank lines.' : 'End each question with a question mark, then add its answer.'}</div>
             {error && <p id="input-error" className="error" role="alert">{error}</p>}
             <button type="button" className="generate-button" onClick={generate}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
             {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck and its bookmarks.</p>}
