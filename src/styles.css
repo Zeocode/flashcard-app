@@ -130,6 +130,9 @@ textarea::placeholder { color: #b5bcb1; }
 .review-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-top: 18px; }
 .order-controls { display: flex; flex-wrap: wrap; gap: 6px; }
 .navigation-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.card-status-controls { display: flex; gap: 4px; }
+.status-icon-button { width: 36px; height: 36px; padding: 0; }
+.status-icon-button:disabled { opacity: .4; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .answer-navigation-options { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; color: #66745f; font-size: 11px; font-weight: 700; }
 .answer-navigation-options label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
@@ -197,7 +200,7 @@ textarea::placeholder { color: #b5bcb1; }
   .review { padding: 14px; }
   .review-heading { gap: 5px 8px; }
   .review-toolbar, .review-filters { gap: 4px; }
-  .review-filters button, .bookmark-button { min-height: 30px; padding: 5px 6px; }
+  .review-filters button, .bookmark-button:not(.status-icon-button) { min-height: 30px; padding: 5px 6px; }
   .review-meta { margin: 8px 0 6px; }
   .progress-track, .review-controls { margin-top: 8px; }
   .order-controls .shuffle-button { gap: 4px; padding: 8px 6px; }

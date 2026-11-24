@@ -610,11 +610,6 @@ function App() {
                     <button type="button" aria-pressed={reviewFilter === 'starred'} onClick={() => changeReviewFilter('starred')}>Starred ({cardsForReview(cards, statuses, 'starred').length})</button>
                     <button type="button" aria-pressed={reviewFilter === 'notRequired'} onClick={() => changeReviewFilter('notRequired')}>Not required ({statuses.notRequired.length})</button>
                   </div>
-                  {currentCard && <>
-                    <button type="button" className="bookmark-button" aria-pressed={statuses.bookmarks.includes(currentCard.id)} onClick={() => toggleCardStatus('bookmarks')} disabled={bookmarkBusy || !directoryReady}><Icon name="bookmark" size={16} /> Bookmark</button>
-                    <button type="button" className="bookmark-button" aria-pressed={statuses.starred.includes(currentCard.id)} onClick={() => toggleCardStatus('starred')} disabled={bookmarkBusy || !directoryReady}><Icon name="star" size={16} /> Star</button>
-                    <button type="button" className="bookmark-button exclude-button" aria-pressed={statuses.notRequired.includes(currentCard.id)} onClick={() => toggleCardStatus('notRequired')} disabled={bookmarkBusy || !directoryReady}><Icon name="exclude" size={16} /> Not required</button>
-                  </>}
                   <button type="button" className="bookmark-button" onClick={() => reconnectDirectory(false)} disabled={bookmarkBusy || !directoryReady}>{directory ? 'Reconnect folder' : 'Choose folder'}</button>
                   {directory && <button type="button" className="bookmark-button" onClick={() => reconnectDirectory(true)} disabled={bookmarkBusy || !directoryReady}>Change folder</button>}
                 </div>
@@ -649,6 +644,11 @@ function App() {
                       <label><input type="radio" name="answer-navigation" checked={!answersInNavigation} onChange={() => setAnswersInNavigation(false)} /> Flip</label>
                       <label><input type="radio" name="answer-navigation" checked={answersInNavigation} onChange={() => setAnswersInNavigation(true)} /> Next</label>
                     </fieldset>
+                    <div className="card-status-controls" role="group" aria-label="Card status">
+                      <button type="button" className="bookmark-button status-icon-button" aria-label="Bookmark" title="Bookmark" aria-pressed={statuses.bookmarks.includes(currentCard.id)} onClick={() => toggleCardStatus('bookmarks')} disabled={bookmarkBusy || !directoryReady}><Icon name="bookmark" size={16} /></button>
+                      <button type="button" className="bookmark-button status-icon-button exclude-button" aria-label="Not required" title="Not required" aria-pressed={statuses.notRequired.includes(currentCard.id)} onClick={() => toggleCardStatus('notRequired')} disabled={bookmarkBusy || !directoryReady}><Icon name="exclude" size={16} /></button>
+                      <button type="button" className="bookmark-button status-icon-button" aria-label="Star" title="Star" aria-pressed={statuses.starred.includes(currentCard.id)} onClick={() => toggleCardStatus('starred')} disabled={bookmarkBusy || !directoryReady}><Icon name="star" size={16} /></button>
+                    </div>
                     <div className="pagination"><button type="button" aria-label={answersInNavigation && flipped ? 'Previous: show question' : answersInNavigation ? 'Previous: show previous answer' : 'Previous card'} onClick={() => navigate(-1)} disabled={!reviewStep(reviewIndex, reviewCards.length, flipped, answersInNavigation, -1)}><Icon name="back" /></button><span>{reviewIndex + 1} <span>/</span> {reviewCards.length}</span><button type="button" aria-label={answersInNavigation && !flipped ? 'Next: show answer' : 'Next card'} onClick={() => navigate(1)} disabled={!reviewStep(reviewIndex, reviewCards.length, flipped, answersInNavigation, 1)}><Icon name="arrow" /></button></div>
                   </div>
                 </div>

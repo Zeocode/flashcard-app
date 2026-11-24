@@ -18,10 +18,11 @@ Use the up and down arrows above a flashcard to adjust its text size; the
 setting is saved in your browser.
 Use the theme button next to the tabs to switch between light and dark mode.
 The initial theme follows your device preference; your selection is saved.
-Use **Bookmark** while reviewing a card, then select **Bookmarked** to review
+Use the **Bookmark** icon beside the navigation options while reviewing a card,
+then select **Bookmarked** to review
 only saved cards. **Star** also bookmarks a card; removing its bookmark removes
-the star. Select **Starred** to review just starred cards. Mark a card **Not
-required** to hide it from the normal, bookmarked, and starred views. Open the
+the star. Select **Starred** to review just starred cards. Use the **Not
+required** icon to hide a card from the normal, bookmarked, and starred views. Open the
 **Not required** filter and toggle the button again to restore it.
 The first time you mark a card, select a working directory.
 The app saves all three statuses in a separate `.txt` file named from the first card's
