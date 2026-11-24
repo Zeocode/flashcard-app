@@ -6,13 +6,23 @@ saved in this browser; nothing is sent to a server.
 
 Use the **Paste your content** and **Review flashcards** tabs to switch
 between editing and reviewing. Creating a deck opens the review tab.
+In the review screen, use the left and right arrow keys to navigate and Enter
+to flip the card. Tab controls retain their usual keyboard behavior.
 Use the up and down arrows above a flashcard to adjust its text size; the
 setting is saved in your browser.
 Use the theme button next to the tabs to switch between light and dark mode.
 The initial theme follows your device preference; your selection is saved.
 Use **Bookmark** while reviewing a card, then select **Bookmarked** to review
 only saved cards. Bookmarks persist with the current deck across reloads and
-shuffles. Creating a new deck replaces the current deck and its bookmarks.
+shuffles. Bookmarking also updates a tag at the top of the editor source. Use
+**Copy source** for pasted text or **Download source** to save a tagged file;
+paste or upload it later to restore bookmarks when creating the deck.
+
+On supported browsers, **Open editable file** allows **Save original** after
+the browser grants permission. Reopen the file after a reload to save to it
+again. The app refuses to overwrite a file changed externally since opening.
+If the editor source changes after deck creation, regenerate the deck before
+bookmarking so its tag matches the new source.
 
 ## Get started
 

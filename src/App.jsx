@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCards } from './parser.js';
+import { bookmarkEntries, readBookmarkSource, restoreBookmarks, writeBookmarkSource } from './bookmark-source.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
@@ -93,6 +94,9 @@ function App() {
   const [source, setSource] = useState(saved.state.source);
   const [notesFormat, setNotesFormat] = useState(saved.state.notesFormat);
   const [fileLoading, setFileLoading] = useState(false);
+  const [fileName, setFileName] = useState('');
+  const [fileHandle, setFileHandle] = useState(null);
+  const [message, setMessage] = useState('');
   const [cards, setCards] = useState(saved.state.cards);
   const [index, setIndex] = useState(saved.state.index);
   const [bookmarks, setBookmarks] = useState(saved.state.bookmarks);
@@ -106,8 +110,10 @@ function App() {
   const editorTabRef = useRef(null);
   const reviewTabRef = useRef(null);
   const flashcardRef = useRef(null);
+  const focusCardAfterGenerate = useRef(false);
   const bookmarkedFilterRef = useRef(null);
   const fileRequestRef = useRef(0);
+  const fileContentsRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -125,14 +131,19 @@ function App() {
     if (flashcardRef.current) flashcardRef.current.scrollTop = 0;
   }, [currentCard, flipped]);
 
+  useEffect(() => {
+    if (activeTab === 'review' && currentCard && focusCardAfterGenerate.current) {
+      flashcardRef.current?.focus();
+      focusCardAfterGenerate.current = false;
+    }
+  }, [activeTab, currentCard]);
+
   function changeMode(nextMode) {
     setMode(nextMode);
     setError('');
   }
 
-  async function importFile(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  async function loadFile(file, handle = null) {
     if (!file) return;
     const request = ++fileRequestRef.current;
     if (!/\.(txt|md)$/i.test(file.name)) {
@@ -145,6 +156,10 @@ function App() {
       const content = await file.text();
       if (request !== fileRequestRef.current) return;
       setSource(content);
+      setFileName(file.name);
+      setFileHandle(handle);
+      fileContentsRef.current = content;
+      setMessage('');
       setNotesFormat(/\.md$/i.test(file.name) ? 'markdown' : 'text');
       if (/\.md$/i.test(file.name)) setMode('notes');
     } catch {
@@ -152,6 +167,60 @@ function App() {
     } finally {
       if (request === fileRequestRef.current) setFileLoading(false);
     }
+  }
+
+  function importFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    loadFile(file);
+  }
+
+  async function openEditableFile() {
+    try {
+      const [handle] = await window.showOpenFilePicker({ types: [{ description: 'Notes files', accept: { 'text/plain': ['.txt'], 'text/markdown': ['.md'] } }], multiple: false });
+      await loadFile(await handle.getFile(), handle);
+    } catch (err) {
+      if (err.name !== 'AbortError') setError('The file could not be opened for editing. Try uploading or downloading instead.');
+    }
+  }
+
+  async function saveOriginal() {
+    setError('');
+    setMessage('');
+    try {
+      if (await (await fileHandle.getFile()).text() !== fileContentsRef.current) {
+        setError('The original file changed since it was opened. Reopen it before saving to avoid overwriting those changes.');
+        return;
+      }
+      const writable = await fileHandle.createWritable();
+      await writable.write(source);
+      await writable.close();
+      fileContentsRef.current = source;
+      setMessage('Saved to the original file.');
+    } catch {
+      setError('The original file could not be saved. Check permission or download a copy.');
+    }
+  }
+
+  async function copySource() {
+    try {
+      await navigator.clipboard.writeText(source);
+      setError('');
+      setMessage('Source copied, including its bookmark tag.');
+    } catch {
+      setError('Could not copy automatically. Select and copy the source text manually.');
+    }
+  }
+
+  function downloadSource() {
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName || (notesFormat === 'markdown' && mode === 'notes' ? 'flashcards.md' : 'flashcards.txt');
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage('Download started.');
+    setError('');
   }
 
   function selectTab(tab) {
@@ -170,17 +239,25 @@ function App() {
   }
 
   function generate() {
-    const result = parseCards(mode, source, notesFormat);
+    const tagged = readBookmarkSource(source);
+    if (tagged.error) {
+      setError(tagged.error);
+      return;
+    }
+    const result = parseCards(mode, tagged.content, notesFormat);
     if (result.error) {
       setError(result.error);
       return;
     }
+    const restored = restoreBookmarks(result.cards, tagged.entries);
     setCards(result.cards);
     setIndex(0);
-    setBookmarks([]);
+    setBookmarks(restored);
     setBookmarkedOnly(false);
     setFlipped(false);
     setError('');
+    setMessage(restored.length < tagged.entries.length ? 'Some saved bookmarks could not be matched to the current source.' : '');
+    focusCardAfterGenerate.current = true;
     selectTab('review');
   }
 
@@ -188,6 +265,30 @@ function App() {
     setIndex(cards.indexOf(reviewCards[nextIndex]));
     setFlipped(false);
   }
+
+  useEffect(() => {
+    function handleReviewKeyDown(event) {
+      if (activeTab !== 'review' || !currentCard || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="tab"]')) return;
+      if (event.key === 'Enter') {
+        if (target instanceof Element && target.closest('button, a[href]') && target !== flashcardRef.current) return;
+        if (event.repeat) return;
+        event.preventDefault();
+        setFlipped((value) => !value);
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        const nextIndex = reviewIndex + (event.key === 'ArrowLeft' ? -1 : 1);
+        if (nextIndex >= 0 && nextIndex < reviewCards.length) {
+          setIndex(cards.indexOf(reviewCards[nextIndex]));
+          setFlipped(false);
+        }
+      }
+    }
+
+    window.addEventListener('keydown', handleReviewKeyDown);
+    return () => window.removeEventListener('keydown', handleReviewKeyDown);
+  }, [activeTab, currentCard, reviewIndex, reviewCards, cards]);
 
   function setReviewFilter(onlyBookmarks) {
     setBookmarkedOnly(onlyBookmarks);
@@ -199,8 +300,20 @@ function App() {
   }
 
   function toggleBookmark() {
+    const nextBookmarks = bookmarks.includes(currentCard.id) ? bookmarks.filter((id) => id !== currentCard.id) : [...bookmarks, currentCard.id];
+    const tagged = readBookmarkSource(source);
+    const parsed = tagged.error ? null : parseCards(mode, tagged.content, notesFormat);
+    const sameDeck = parsed && !parsed.error && parsed.cards.length === cards.length && parsed.cards.every((card) => cards.some((existing) => existing.id === card.id && existing.front === card.front && existing.back === card.back));
+    if (sameDeck) {
+      const updated = writeBookmarkSource(source, bookmarkEntries(cards, nextBookmarks));
+      setSource(updated.content);
+      setMessage('Bookmark tag updated in the source. Copy or save it to keep these bookmarks.');
+      setError('');
+    } else {
+      setMessage('The source has changed since this deck was created. Regenerate the deck before saving bookmarks to the source.');
+    }
     if (bookmarks.includes(currentCard.id)) {
-      const remaining = bookmarks.filter((id) => id !== currentCard.id);
+      const remaining = nextBookmarks;
       setBookmarks(remaining);
       if (bookmarkedOnly) {
         const remainingCards = cards.filter((card) => remaining.includes(card.id));
@@ -212,7 +325,7 @@ function App() {
         setFlipped(false);
       }
     } else {
-      setBookmarks([...bookmarks, currentCard.id]);
+      setBookmarks(nextBookmarks);
     }
   }
 
@@ -258,15 +371,21 @@ function App() {
               <label htmlFor="source">{mode === 'notes' ? 'YOUR NOTES' : 'YOUR QUESTIONS & ANSWERS'}</label>
               <div className="input-actions">
                 <span className="file-control"><label className="file-upload" htmlFor="file-upload">{fileLoading ? 'Reading file…' : 'Upload .txt or .md'}</label><input id="file-upload" type="file" accept=".txt,.md" onChange={importFile} disabled={fileLoading} /></span>
-                <button className="text-button" type="button" onClick={() => { fileRequestRef.current += 1; setFileLoading(false); setSource(EXAMPLES[mode]); setNotesFormat('text'); setError(''); }}>Try an example <span>↗</span></button>
+                {typeof window.showOpenFilePicker === 'function' && <button className="text-button" type="button" disabled={fileLoading} onClick={openEditableFile}>Open editable file</button>}
+                <button className="text-button" type="button" onClick={() => { fileRequestRef.current += 1; setFileLoading(false); setSource(EXAMPLES[mode]); setNotesFormat('text'); setFileName(''); setFileHandle(null); fileContentsRef.current = null; setMessage(''); setError(''); }}>Try an example <span>↗</span></button>
               </div>
             </div>
             {mode === 'notes' && <div className="notes-format"><label htmlFor="notes-format">Notes format</label><select id="notes-format" value={notesFormat} disabled={fileLoading} onChange={(event) => { setNotesFormat(event.target.value); setError(''); }}><option value="text">Plain text</option><option value="markdown">Markdown headings</option></select></div>}
-            <textarea id="source" value={source} onChange={(event) => { fileRequestRef.current += 1; setFileLoading(false); setSource(event.target.value); setError(''); }} placeholder={mode === 'notes' ? (notesFormat === 'markdown' ? '# Heading\nNotes for this card.\n\n## Next heading\nNotes for the next card.' : 'Paste your notes here...\n\n\nPut two blank lines between each idea.') : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby={error ? 'input-hint input-error' : 'input-hint'} />
+            <textarea id="source" value={source} onChange={(event) => { fileRequestRef.current += 1; setFileLoading(false); setSource(event.target.value); setError(''); setMessage(''); }} placeholder={mode === 'notes' ? (notesFormat === 'markdown' ? '# Heading\nNotes for this card.\n\n## Next heading\nNotes for the next card.' : 'Paste your notes here...\n\n\nPut two blank lines between each idea.') : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby={error ? 'input-hint input-error' : 'input-hint'} />
+            <div className="source-actions">
+              <button type="button" onClick={copySource} disabled={!source || fileLoading}>Copy source</button>
+              <button type="button" onClick={downloadSource} disabled={!source || fileLoading}>Download source</button>
+              {fileHandle && <button type="button" onClick={saveOriginal} disabled={!source || fileLoading}>Save original</button>}
+            </div>
             <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? (notesFormat === 'markdown' ? 'Each Markdown heading starts a new card.' : 'Separate each idea with two blank lines.') : 'End each question with a question mark, then add its answer.'}</div>
             {error && <p id="input-error" className="error" role="alert">{error}</p>}
             <button type="button" className="generate-button" onClick={generate} disabled={fileLoading}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
-            {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck and its bookmarks.</p>}
+            {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck. Bookmarks in the source tag will be restored.</p>}
             <div className="privacy-note"><span>✦</span> Just you and your ideas. Saved only in this browser.</div>
           </section>
 
@@ -325,6 +444,7 @@ function App() {
           </section>
         </div>
         {storageWarning && <p className="storage-warning" role="status">{storageWarning}</p>}
+        {message && <p className="source-message" role="status">{message}</p>}
       </main>
     </div>
   );
