@@ -4,6 +4,7 @@ import { readBookmarkSource, sourceOrder } from './bookmark-source.js';
 import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from './bookmark-directory.js';
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './card-status.js';
 import { reviewStep } from './review-navigation.js';
+import { MarkdownContent } from './markdown-content.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
@@ -42,6 +43,7 @@ const initialState = {
   starred: [],
   notRequired: [],
   notesFormat: 'text',
+  deckFormat: 'text',
   answersInNavigation: false,
 };
 
@@ -74,7 +76,8 @@ function readSavedState() {
       : [];
     const starred = savedIds(data.starred);
     const bookmarks = [...new Set([...savedIds(data.bookmarks), ...starred])];
-    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, starred, notRequired: savedIds(data.notRequired), notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, answersInNavigation: data.answersInNavigation === true, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
+    const deckFormat = data.deckFormat === 'markdown' || (data.deckFormat === undefined && data.mode === 'notes' && data.notesFormat === 'markdown') ? 'markdown' : 'text';
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, starred, notRequired: savedIds(data.notRequired), notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', deckFormat, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, answersInNavigation: data.answersInNavigation === true, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
   } catch {
     return { state: defaultState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
   }
@@ -117,6 +120,7 @@ function App() {
   const [directoryRevision, setDirectoryRevision] = useState(0);
   const [sourceBookmarkStatus, setSourceBookmarkStatus] = useState('');
   const [cards, setCards] = useState(saved.state.cards);
+  const [deckFormat, setDeckFormat] = useState(saved.state.deckFormat);
   const [index, setIndex] = useState(saved.state.index);
   const [statuses, setStatuses] = useState({ bookmarks: saved.state.bookmarks, starred: saved.state.starred, notRequired: saved.state.notRequired });
   const [reviewFilter, setReviewFilter] = useState('all');
@@ -164,11 +168,11 @@ function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, ...statuses, notesFormat, answersInNavigation }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, ...statuses, notesFormat, deckFormat, answersInNavigation }));
     } catch {
       setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
     }
-  }, [mode, source, cards, index, fontSize, theme, statuses, notesFormat, answersInNavigation]);
+  }, [mode, source, cards, index, fontSize, theme, statuses, notesFormat, deckFormat, answersInNavigation]);
 
   const reviewCards = cardsForReview(cards, statuses, reviewFilter);
   const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
@@ -368,6 +372,7 @@ function App() {
     const restored = restoreStatuses(result.cards, entries);
     savedEntriesRef.current = entries;
     setCards(result.cards);
+    setDeckFormat(mode === 'notes' && notesFormat === 'markdown' ? 'markdown' : 'text');
     setIndex(0);
     setStatuses(restored);
     setReviewFilter('all');
@@ -627,11 +632,11 @@ function App() {
             {currentCard ? (
               <>
                 <div className="review-meta"><span>{{ all: 'YOUR STUDY DECK', bookmarks: 'BOOKMARKED CARDS', starred: 'STARRED CARDS', notRequired: 'NOT REQUIRED CARDS' }[reviewFilter]}</span><span>{String(reviewIndex + 1).padStart(2, '0')} / {String(reviewCards.length).padStart(2, '0')}</span></div>
-                <button ref={flashcardRef} type="button" className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped(!flipped)} aria-label={`${flipped ? 'Answer' : 'Question'}: ${flipped ? currentCard.back : currentCard.front}. Click to flip card.`}>
+                <div ref={flashcardRef} role="group" tabIndex={0} className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped((value) => !value)} onKeyDown={(event) => { if (event.key === ' ' && event.target === event.currentTarget && !event.repeat) { event.preventDefault(); setFlipped((value) => !value); } }} aria-label={`${flipped ? 'Answer' : 'Question'}. Press Enter or Space to flip card.`}>
                   <span className="card-top"><span><span className="card-dot" /> {flipped ? 'THE ANSWER' : 'THINK ABOUT IT'}</span><Icon name="spark" size={19} /></span>
-                  <span className="card-content" style={{ fontSize: `${fontSize}px` }}>{flipped ? currentCard.back : currentCard.front}</span>
-                  <span className="card-bottom"><span>✳</span><span><Icon name="flip" size={15} /> CLICK TO FLIP</span></span>
-                </button>
+                  <div className={`card-content${deckFormat === 'markdown' ? ' markdown-content' : ''}`} style={{ fontSize: `${fontSize}px` }}>{deckFormat === 'markdown' ? <MarkdownContent text={flipped ? currentCard.back : currentCard.front} /> : (flipped ? currentCard.back : currentCard.front)}</div>
+                  <span className="card-bottom"><span>✳</span><button type="button" className="card-flip" onClick={(event) => { event.stopPropagation(); setFlipped((value) => !value); }}><Icon name="flip" size={15} /> FLIP CARD</button></span>
+                </div>
                 <div className="progress-track" aria-label={`Card ${reviewIndex + 1} of ${reviewCards.length}`}><span style={{ width: `${((reviewIndex + 1) / reviewCards.length) * 100}%` }} /></div>
                 <div className="review-controls">
                   <div className="order-controls">

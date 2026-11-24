@@ -74,7 +74,10 @@ A single-line idea appears on both sides.
 For **Markdown notes**, every heading (including subheadings and underlined
 headings) starts a card, with the heading on the front and text up to the
 next heading on the back. Start the file with a heading. Headings inside
-fenced code blocks do not start cards; card text retains Markdown syntax.
+fenced code blocks do not start cards. Flashcards render Markdown formatting,
+including lists, links, tables, and code, without showing markup. Links open in
+a new tab; images are shown as their alt text. Source text and bookmark
+matching retain the original Markdown.
 
 For **Q&A**, write each question on a line ending in `?`, followed by its
 answer. Answers can be on the same line or span multiple lines. A new line

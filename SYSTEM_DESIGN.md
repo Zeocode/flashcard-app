@@ -37,7 +37,8 @@ working directory when permission is available. Data remains local.
 - **Markdown notes:** Every ATX or setext heading starts a new card, regardless
   of level. Its text is the front, and the lines up to the next heading are the
   back. Headings in fenced code blocks are content. Nonblank text before the
-  first heading is rejected, and Markdown syntax in card content is preserved.
+  first heading is rejected, and Markdown syntax in card content is preserved
+  for bookmark matching while rendered as formatted content during review.
 - **Q&A:** A question starts on a line containing a question mark. Text through
   the first question mark is the front; text after it and subsequent lines up
   to the next question are the answer. Blank lines are optional. A leading
@@ -51,6 +52,7 @@ back. Empty input and invalid Q&A do not replace the existing deck.
 
 - **React UI:** A responsive editor and review interface, with accessible
   buttons, labeled input, status messages, and keyboard-operable controls.
+  Markdown is rendered without raw HTML or remote images; links open separately.
 - **Parsing module:** Pure functions convert normalized input into cards and
   return actionable errors. This keeps parsing independent from React.
 - **App state:** React owns the editor, deck, review position, and revealed
