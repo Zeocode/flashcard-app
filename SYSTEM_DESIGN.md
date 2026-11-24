@@ -21,9 +21,8 @@ server, or external data dependency.
 The current source, selected mode, generated cards, bookmarks, review position,
 text size, and light or dark theme are saved in browser local storage.
 The notes format is saved with the source.
-Generating a new deck replaces the current deck and restores bookmarks from its
-source tag. Data remains local to the browser and can be removed by clearing
-site data.
+Generating a new deck replaces the current deck and restores bookmarks from the
+working directory when permission is available. Data remains local.
 
 ## Input and card model
 
@@ -59,11 +58,16 @@ back. Empty input and invalid Q&A do not replace the existing deck.
 - **Persistence:** A versioned local-storage record is read at startup and
   written when persisted state changes. Unavailable or malformed storage must
   not prevent the app from working; the UI informs the user when saving fails.
-- **Portable bookmarks:** A versioned comment tag at the top of the source
-  stores card text and duplicate occurrence numbers, independent of shuffling.
-  The editor supports copying and downloading tagged source. A file opened
-  using the browser's File System Access API can also be saved in place after
-  permission and a check for external changes; handles are session-only.
+- **Bookmarks:** A user-selected directory contains a versioned `.txt` JSON
+  file keyed by the exact first heading; its safe filename includes a SHA-256
+  digest. Each bookmark stores card text and a duplicate occurrence number.
+  Directory handles are remembered in IndexedDB and permissions may need to be
+  re-granted. The editor searches the authorized directory when source changes;
+  the suggested Windows path must be selected by the user because browsers
+  cannot access or preselect arbitrary paths. Unmatched bookmarks are preserved
+  when saving. Different sources
+  with the same first heading share a file. Legacy source tags are read and
+  removed from the editor when generating, but never written back.
 
 ## Validation
 

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCards } from './parser.js';
-import { bookmarkEntries, readBookmarkSource, restoreBookmarks, writeBookmarkSource } from './bookmark-source.js';
+import { bookmarkEntries, readBookmarkSource, restoreBookmarks } from './bookmark-source.js';
+import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from './bookmark-directory.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 30;
 const FONT_SIZE_STEP = 2;
 const DEFAULT_FONT_SIZE = 18;
+const SUGGESTED_BOOKMARK_DIRECTORY = 'E:\\Projects\\working-directory\\flashcards-bookmarks';
 const EXAMPLES = {
   notes: `The Feynman technique
 Explain a concept in simple terms as if you were teaching it to someone else. Identify gaps, revisit the material, and simplify.
@@ -82,6 +84,7 @@ function Icon({ name, size = 18, className = '' }) {
     flip: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2" /></>,
     book: <><path d="M4 5.5c2.8-1 5.5-.5 8 1.2 2.5-1.7 5.2-2.2 8-1.2v13c-2.8-1-5.5-.5-8 1.2-2.5-1.7-5.2-2.2-8-1.2z" /><path d="M12 6.7v13" /></>,
     bookmark: <path d="M6 4h12v17l-6-4-6 4z" />,
+    copy: <><rect x="8" y="8" width="11" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" /></>,
     moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
   };
@@ -97,6 +100,12 @@ function App() {
   const [fileName, setFileName] = useState('');
   const [fileHandle, setFileHandle] = useState(null);
   const [message, setMessage] = useState('');
+  const [bookmarkError, setBookmarkError] = useState('');
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+  const [directory, setDirectory] = useState(null);
+  const [directoryReady, setDirectoryReady] = useState(false);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
+  const [sourceBookmarkStatus, setSourceBookmarkStatus] = useState('');
   const [cards, setCards] = useState(saved.state.cards);
   const [index, setIndex] = useState(saved.state.index);
   const [bookmarks, setBookmarks] = useState(saved.state.bookmarks);
@@ -114,6 +123,33 @@ function App() {
   const bookmarkedFilterRef = useRef(null);
   const fileRequestRef = useRef(0);
   const fileContentsRef = useRef(null);
+  const savedEntriesRef = useRef([]);
+  const bookmarkOperationRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    loadDirectory().then(async (handle) => {
+      if (!active || !handle) return;
+      setDirectory(handle);
+      if (saved.state.cards.length && await handle.queryPermission({ mode: 'readwrite' }) === 'granted') {
+        const sourceOrder = [...saved.state.cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
+        const entries = await readBookmarks(handle, sourceOrder[0].front);
+        if (active && entries !== null) {
+          savedEntriesRef.current = entries;
+          const restored = restoreBookmarks(sourceOrder, entries);
+          setBookmarks(restored);
+          if (restored.length < entries.length) setMessage('Some saved bookmarks could not be matched to the current source.');
+        }
+      } else if (active && saved.state.cards.length) {
+        setBookmarkError('Reconnect the bookmark folder to restore saved bookmarks.');
+      }
+    }).catch(() => {
+      if (active) setBookmarkError('Could not restore the bookmark directory. Select it again to access bookmark files.');
+    }).finally(() => {
+      if (active) setDirectoryReady(true);
+    });
+    return () => { active = false; };
+  }, [saved]);
 
   useEffect(() => {
     try {
@@ -126,6 +162,41 @@ function App() {
   const reviewCards = bookmarkedOnly ? cards.filter((card) => bookmarks.includes(card.id)) : cards;
   const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
   const reviewIndex = currentCard ? reviewCards.indexOf(currentCard) : -1;
+
+  useEffect(() => {
+    let active = true;
+    setSourceBookmarkStatus('');
+    if (!source.trim() || !directoryReady || fileLoading) return () => { active = false; };
+
+    const timer = setTimeout(async () => {
+      const tagged = readBookmarkSource(source);
+      if (tagged.error) return;
+      const parsed = parseCards(mode, tagged.content, notesFormat);
+      if (parsed.error || !parsed.cards.length) return;
+      if (!directory) {
+        setSourceBookmarkStatus('Choose the bookmark folder to search for saved bookmarks.');
+        return;
+      }
+      try {
+        if (await directory.queryPermission({ mode: 'readwrite' }) !== 'granted') {
+          if (active) setSourceBookmarkStatus('Reconnect the bookmark folder to search for saved bookmarks.');
+          return;
+        }
+        const entries = await readBookmarks(directory, parsed.cards[0].front);
+        if (!active) return;
+        if (entries === null) {
+          setSourceBookmarkStatus('No bookmark file found for this source.');
+        } else {
+          const restored = restoreBookmarks(parsed.cards, entries);
+          const unmatched = entries.length - restored.length;
+          setSourceBookmarkStatus(unmatched ? `${unmatched} saved ${unmatched === 1 ? 'bookmark' : 'bookmarks'} could not be matched.` : '');
+        }
+      } catch (err) {
+        if (active) setSourceBookmarkStatus(`Could not search bookmark folder: ${err.message}`);
+      }
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [source, mode, notesFormat, directory, directoryReady, directoryRevision, fileLoading]);
 
   useEffect(() => {
     if (flashcardRef.current) flashcardRef.current.scrollTop = 0;
@@ -206,9 +277,19 @@ function App() {
     try {
       await navigator.clipboard.writeText(source);
       setError('');
-      setMessage('Source copied, including its bookmark tag.');
+      setMessage('Source copied.');
     } catch {
       setError('Could not copy automatically. Select and copy the source text manually.');
+    }
+  }
+
+  async function copyBookmarkDirectory() {
+    try {
+      await navigator.clipboard.writeText(SUGGESTED_BOOKMARK_DIRECTORY);
+      setBookmarkError('');
+      setMessage('Suggested bookmark folder copied.');
+    } catch {
+      setBookmarkError('Could not copy the folder path. Select and copy it manually.');
     }
   }
 
@@ -238,7 +319,8 @@ function App() {
     }
   }
 
-  function generate() {
+  async function generate() {
+    if (bookmarkOperationRef.current) return;
     const tagged = readBookmarkSource(source);
     if (tagged.error) {
       setError(tagged.error);
@@ -249,16 +331,37 @@ function App() {
       setError(result.error);
       return;
     }
-    const restored = restoreBookmarks(result.cards, tagged.entries);
+    bookmarkOperationRef.current = true;
+    setBookmarkBusy(true);
+    let entries = tagged.entries;
+    let notice = '';
+    try {
+      if (directory && await directory.queryPermission({ mode: 'readwrite' }) === 'granted') {
+        const fromFile = await readBookmarks(directory, result.cards[0].front);
+        if (fromFile !== null) entries = fromFile;
+      } else if (directory) {
+        notice = 'Reconnect the bookmark folder to restore saved bookmarks.';
+      } else {
+        notice = 'Choose the bookmark folder to restore saved bookmarks.';
+      }
+    } catch (err) {
+      notice = `Could not read the bookmark file: ${err.message}. Reconnect the folder to retry.`;
+    }
+    const restored = restoreBookmarks(result.cards, entries);
+    savedEntriesRef.current = entries;
     setCards(result.cards);
     setIndex(0);
     setBookmarks(restored);
     setBookmarkedOnly(false);
     setFlipped(false);
     setError('');
-    setMessage(restored.length < tagged.entries.length ? 'Some saved bookmarks could not be matched to the current source.' : '');
+    if (tagged.content !== source) setSource(tagged.content);
+    setBookmarkError(notice);
+    setMessage(restored.length < entries.length ? 'Some saved bookmarks could not be matched to the current source.' : '');
     focusCardAfterGenerate.current = true;
     selectTab('review');
+    bookmarkOperationRef.current = false;
+    setBookmarkBusy(false);
   }
 
   function navigate(nextIndex) {
@@ -299,20 +402,95 @@ function App() {
     setFlipped(false);
   }
 
-  function toggleBookmark() {
-    const nextBookmarks = bookmarks.includes(currentCard.id) ? bookmarks.filter((id) => id !== currentCard.id) : [...bookmarks, currentCard.id];
-    const tagged = readBookmarkSource(source);
-    const parsed = tagged.error ? null : parseCards(mode, tagged.content, notesFormat);
-    const sameDeck = parsed && !parsed.error && parsed.cards.length === cards.length && parsed.cards.every((card) => cards.some((existing) => existing.id === card.id && existing.front === card.front && existing.back === card.back));
-    if (sameDeck) {
-      const updated = writeBookmarkSource(source, bookmarkEntries(cards, nextBookmarks));
-      setSource(updated.content);
-      setMessage('Bookmark tag updated in the source. Copy or save it to keep these bookmarks.');
-      setError('');
-    } else {
-      setMessage('The source has changed since this deck was created. Regenerate the deck before saving bookmarks to the source.');
+  async function connectDirectory(chooseNew = false) {
+    if (typeof window.showDirectoryPicker !== 'function') throw new Error('Your browser does not support selecting a bookmark directory. Use a supported Chromium browser on localhost or HTTPS.');
+    let handle = directory;
+    if (!handle || chooseNew) {
+      handle = await window.showDirectoryPicker({
+        id: 'flashcard-bookmarks',
+        mode: 'readwrite',
+        ...(directory ? { startIn: directory } : {}),
+      });
+    } else if (await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+      throw new Error('Access to the bookmark directory was not granted.');
     }
-    if (bookmarks.includes(currentCard.id)) {
+    setDirectory(handle);
+    try {
+      await rememberDirectory(handle);
+    } catch {
+      setStorageWarning('The bookmark directory could not be remembered. You may need to select it again next time.');
+    }
+    return handle;
+  }
+
+  async function connectSourceDirectory() {
+    if (bookmarkOperationRef.current) return;
+    bookmarkOperationRef.current = true;
+    setBookmarkBusy(true);
+    setBookmarkError('');
+    try {
+      await connectDirectory();
+      setDirectoryRevision((value) => value + 1);
+    } catch (err) {
+      setBookmarkError(err.name === 'AbortError' ? 'Bookmark folder selection cancelled.' : `Could not connect bookmark folder: ${err.message}`);
+    } finally {
+      bookmarkOperationRef.current = false;
+      setBookmarkBusy(false);
+    }
+  }
+
+  async function reconnectDirectory(chooseNew = false) {
+    if (bookmarkOperationRef.current || !cards.length) return;
+    bookmarkOperationRef.current = true;
+    setBookmarkBusy(true);
+    setBookmarkError('');
+    try {
+      const handle = await connectDirectory(chooseNew);
+      setDirectoryRevision((value) => value + 1);
+      const heading = cards.find((card) => card.id === 'card-0').front;
+      const entries = await readBookmarks(handle, heading);
+      if (entries !== null) {
+        savedEntriesRef.current = entries;
+        const sourceOrder = [...cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
+        const restored = restoreBookmarks(sourceOrder, entries);
+        setBookmarks(restored);
+        setBookmarkedOnly(false);
+        if (restored.length < entries.length) setMessage('Some saved bookmarks could not be matched to the current source.');
+        else setMessage('Bookmark folder connected.');
+      } else {
+        if (bookmarks.length) {
+          savedEntriesRef.current = await saveBookmarks(handle, heading, cards, bookmarks, savedEntriesRef.current);
+          setMessage('Existing bookmarks saved in the working directory.');
+        } else {
+          savedEntriesRef.current = [];
+          setMessage('Bookmark folder connected. Bookmark a card to save it.');
+        }
+      }
+    } catch (err) {
+      setBookmarkError(err.name === 'AbortError' ? 'Bookmark folder selection cancelled.' : `Could not connect bookmark folder: ${err.message}`);
+    } finally {
+      bookmarkOperationRef.current = false;
+      setBookmarkBusy(false);
+    }
+  }
+
+  async function toggleBookmark() {
+    if (bookmarkOperationRef.current) return;
+    bookmarkOperationRef.current = true;
+    setBookmarkBusy(true);
+    setBookmarkError('');
+    try {
+      const handle = await connectDirectory();
+      const heading = cards.find((card) => card.id === 'card-0').front;
+      const existing = await readBookmarks(handle, heading);
+      const sourceOrder = [...cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
+      const existingIds = existing === null ? bookmarks : restoreBookmarks(sourceOrder, existing);
+      const allBookmarks = existingIds;
+      const nextBookmarks = bookmarks.includes(currentCard.id) ? allBookmarks.filter((id) => id !== currentCard.id) : [...new Set([...allBookmarks, currentCard.id])];
+      savedEntriesRef.current = await saveBookmarks(handle, heading, cards, nextBookmarks, existing ?? savedEntriesRef.current);
+      setDirectoryRevision((value) => value + 1);
+      setMessage('Bookmarks saved in the working directory.');
+      if (bookmarks.includes(currentCard.id)) {
       const remaining = nextBookmarks;
       setBookmarks(remaining);
       if (bookmarkedOnly) {
@@ -324,8 +502,14 @@ function App() {
         }
         setFlipped(false);
       }
-    } else {
-      setBookmarks(nextBookmarks);
+      } else {
+        setBookmarks(nextBookmarks);
+      }
+    } catch (err) {
+      setBookmarkError(err.name === 'AbortError' ? 'Bookmark not changed: folder selection was cancelled.' : `Bookmark not saved: ${err.message}`);
+    } finally {
+      bookmarkOperationRef.current = false;
+      setBookmarkBusy(false);
     }
   }
 
@@ -375,17 +559,22 @@ function App() {
                 <button className="text-button" type="button" onClick={() => { fileRequestRef.current += 1; setFileLoading(false); setSource(EXAMPLES[mode]); setNotesFormat('text'); setFileName(''); setFileHandle(null); fileContentsRef.current = null; setMessage(''); setError(''); }}>Try an example <span>↗</span></button>
               </div>
             </div>
-            {mode === 'notes' && <div className="notes-format"><label htmlFor="notes-format">Notes format</label><select id="notes-format" value={notesFormat} disabled={fileLoading} onChange={(event) => { setNotesFormat(event.target.value); setError(''); }}><option value="text">Plain text</option><option value="markdown">Markdown headings</option></select></div>}
+            <div className="editor-options">
+              {mode === 'notes' && <div className="notes-format"><label htmlFor="notes-format">Notes format</label><select id="notes-format" value={notesFormat} disabled={fileLoading} onChange={(event) => { setNotesFormat(event.target.value); setError(''); }}><option value="text">Plain text</option><option value="markdown">Markdown headings</option></select></div>}
+              <p className="bookmark-directory-hint">Suggested bookmark folder: {SUGGESTED_BOOKMARK_DIRECTORY} <button type="button" className="copy-directory" aria-label="Copy suggested bookmark folder" title="Copy suggested bookmark folder" onClick={copyBookmarkDirectory}><Icon name="copy" size={16} /></button></p>
+            </div>
             <textarea id="source" value={source} onChange={(event) => { fileRequestRef.current += 1; setFileLoading(false); setSource(event.target.value); setError(''); setMessage(''); }} placeholder={mode === 'notes' ? (notesFormat === 'markdown' ? '# Heading\nNotes for this card.\n\n## Next heading\nNotes for the next card.' : 'Paste your notes here...\n\n\nPut two blank lines between each idea.') : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby={error ? 'input-hint input-error' : 'input-hint'} />
             <div className="source-actions">
               <button type="button" onClick={copySource} disabled={!source || fileLoading}>Copy source</button>
               <button type="button" onClick={downloadSource} disabled={!source || fileLoading}>Download source</button>
               {fileHandle && <button type="button" onClick={saveOriginal} disabled={!source || fileLoading}>Save original</button>}
+              <button type="button" onClick={connectSourceDirectory} disabled={!directoryReady || bookmarkBusy || fileLoading}>{directory ? 'Reconnect bookmark folder' : 'Choose bookmark folder'}</button>
             </div>
+            {sourceBookmarkStatus && <p className="bookmark-directory-hint" role="status">{sourceBookmarkStatus}</p>}
             <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? (notesFormat === 'markdown' ? 'Each Markdown heading starts a new card.' : 'Separate each idea with two blank lines.') : 'End each question with a question mark, then add its answer.'}</div>
             {error && <p id="input-error" className="error" role="alert">{error}</p>}
-            <button type="button" className="generate-button" onClick={generate} disabled={fileLoading}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
-            {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck. Bookmarks in the source tag will be restored.</p>}
+            <button type="button" className="generate-button" onClick={generate} disabled={fileLoading || bookmarkBusy || !directoryReady}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
+            {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck. Bookmarks are loaded from your working directory.</p>}
             <div className="privacy-note"><span>✦</span> Just you and your ideas. Saved only in this browser.</div>
           </section>
 
@@ -401,7 +590,9 @@ function App() {
                     <button type="button" aria-pressed={!bookmarkedOnly} onClick={() => setReviewFilter(false)}>All cards</button>
                     <button ref={bookmarkedFilterRef} type="button" aria-pressed={bookmarkedOnly} onClick={() => setReviewFilter(true)}>Bookmarked ({bookmarks.length})</button>
                   </div>
-                  {currentCard && <button type="button" className="bookmark-button" aria-pressed={bookmarks.includes(currentCard.id)} onClick={toggleBookmark}><Icon name="bookmark" size={16} /> Bookmark</button>}
+                  {currentCard && <button type="button" className="bookmark-button" aria-pressed={bookmarks.includes(currentCard.id)} onClick={toggleBookmark} disabled={bookmarkBusy || !directoryReady}><Icon name="bookmark" size={16} /> Bookmark</button>}
+                  <button type="button" className="bookmark-button" onClick={() => reconnectDirectory(false)} disabled={bookmarkBusy || !directoryReady}>{directory ? 'Reconnect folder' : 'Choose folder'}</button>
+                  {directory && <button type="button" className="bookmark-button" onClick={() => reconnectDirectory(true)} disabled={bookmarkBusy || !directoryReady}>Change folder</button>}
                 </div>
               )}
               {currentCard && (
@@ -444,6 +635,7 @@ function App() {
           </section>
         </div>
         {storageWarning && <p className="storage-warning" role="status">{storageWarning}</p>}
+        {bookmarkError && <p className="storage-warning" role="alert">{bookmarkError}</p>}
         {message && <p className="source-message" role="status">{message}</p>}
       </main>
     </div>

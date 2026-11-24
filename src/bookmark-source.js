@@ -35,10 +35,3 @@ export function restoreBookmarks(cards, entries) {
     return entries.some((entry) => entry.front === card.front && entry.back === card.back && entry.occurrence === occurrence);
   }).map((card) => card.id);
 }
-
-export function writeBookmarkSource(source, entries) {
-  const parsed = readBookmarkSource(source);
-  if (parsed.error) return parsed;
-  const json = JSON.stringify(entries).replace(/-/g, '\\u002d');
-  return { content: `${PREFIX}${json}${SUFFIX}\n${parsed.content}`, error: '' };
-}

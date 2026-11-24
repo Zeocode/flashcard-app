@@ -13,16 +13,29 @@ setting is saved in your browser.
 Use the theme button next to the tabs to switch between light and dark mode.
 The initial theme follows your device preference; your selection is saved.
 Use **Bookmark** while reviewing a card, then select **Bookmarked** to review
-only saved cards. Bookmarks persist with the current deck across reloads and
-shuffles. Bookmarking also updates a tag at the top of the editor source. Use
-**Copy source** for pasted text or **Download source** to save a tagged file;
-paste or upload it later to restore bookmarks when creating the deck.
+only saved cards. The first time you bookmark, select a working directory.
+The app saves bookmarks in a separate `.txt` file named from the first card's
+heading and automatically loads it for future decks with the same first heading.
+The source text and source file are not modified. Different sources with the
+same first heading share a bookmark file; use distinct first headings to keep
+them separate.
+
+The browser may ask you to reconnect the directory after a restart. Use
+**Reconnect folder** to restore access or **Change folder** to choose another.
+When source text is pasted or loaded, the app automatically searches the
+authorized directory for its bookmarks. The suggested directory is
+`E:\Projects\working-directory\flashcards-bookmarks`; choose it using
+**Choose bookmark folder**. Browsers cannot preselect a filesystem path or
+grant access without your interaction. After the folder is selected, the
+picker can start at the previously selected folder.
+Working-directory access requires a browser supporting the File System Access
+API (such as Chromium) on localhost or HTTPS. If access is denied or saving
+fails, the bookmark is not changed. Old bookmark tags are read when generating
+a deck and removed from the editor, so their bookmarks can be saved to a file.
 
 On supported browsers, **Open editable file** allows **Save original** after
 the browser grants permission. Reopen the file after a reload to save to it
 again. The app refuses to overwrite a file changed externally since opening.
-If the editor source changes after deck creation, regenerate the deck before
-bookmarking so its tag matches the new source.
 
 ## Get started
 

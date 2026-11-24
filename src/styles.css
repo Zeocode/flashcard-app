@@ -51,6 +51,11 @@ h2 { font-size: 27px; letter-spacing: -.45px; margin-top: 8px; }
 .source-actions button { min-height: 32px; padding: 5px 10px; border: 1px solid #dfe7db; border-radius: 5px; background: #fff; color: #52674b; font-size: 11px; font-weight: 700; }
 .source-actions button:disabled { opacity: .5; }
 .source-message { margin-top: 8px; color: #52674b; font-size: 11px; }
+.bookmark-directory-hint { margin-top: 6px; color: #64705e; font-size: 11px; overflow-wrap: anywhere; }
+.editor-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-bottom: 10px; }
+.editor-options .notes-format, .editor-options .bookmark-directory-hint { margin: 0; }
+.copy-directory { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; border: 0; background: transparent; color: inherit; padding: 3px; border-radius: 4px; }
+.copy-directory:hover { background: #e8f1e4; }
 .file-control { position: relative; }
 .input-heading .file-upload { cursor: pointer; color: #52674b; font-size: 11px; letter-spacing: normal; }
 .file-control input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -130,6 +135,8 @@ textarea::placeholder { color: #b5bcb1; }
 [data-theme="dark"] .replace-note { color: #b0bcae; }
 [data-theme="dark"] .source-actions button { color: #d3ddcf; background: #222b23; border-color: #536e50; }
 [data-theme="dark"] .source-message { color: #bdcfb4; }
+[data-theme="dark"] .bookmark-directory-hint { color: #bdcfb4; }
+[data-theme="dark"] .copy-directory:hover { background: #344735; }
 [data-theme="dark"] .screen-tabs button span { color: #d3ddcf; }
 [data-theme="dark"] .screen-tabs button[aria-selected="true"],
 [data-theme="dark"] .mode.active, [data-theme="dark"] .theme-toggle:hover {
