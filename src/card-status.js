@@ -1,14 +1,14 @@
-import { restoreBookmarks } from './bookmark-source.js';
+import { restoreBookmarks, sourceOrder } from './bookmark-source.js';
 
 export const emptyStatuses = () => ({ bookmarks: [], starred: [], notRequired: [] });
 
 export function restoreStatuses(cards, entries) {
-  const sourceOrder = [...cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
-  const starred = restoreBookmarks(sourceOrder, entries.starred);
+  const orderedCards = sourceOrder(cards);
+  const starred = restoreBookmarks(orderedCards, entries.starred);
   return {
-    bookmarks: [...new Set([...restoreBookmarks(sourceOrder, entries.bookmarks), ...starred])],
+    bookmarks: [...new Set([...restoreBookmarks(orderedCards, entries.bookmarks), ...starred])],
     starred,
-    notRequired: restoreBookmarks(sourceOrder, entries.notRequired),
+    notRequired: restoreBookmarks(orderedCards, entries.notRequired),
   };
 }
 

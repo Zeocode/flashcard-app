@@ -117,6 +117,7 @@ textarea::placeholder { color: #b5bcb1; }
 .progress-track { height: 3px; flex-shrink: 0; background: #eef1eb; border-radius: 4px; margin-top: 18px; overflow: hidden; }
 .progress-track span { display: block; height: 100%; background: #a5b995; transition: width .2s; }
 .review-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.order-controls { display: flex; flex-wrap: wrap; gap: 6px; }
 .shuffle-button, .pagination button { color: #71836a; border: 1px solid #e7ebe3; background: #fff; border-radius: 5px; }
 .shuffle-button { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; padding: 10px 12px; }
 .pagination { display: flex; gap: 13px; align-items: center; font-size: 11px; font-weight: 700; color: #66745f; }
@@ -181,6 +182,8 @@ textarea::placeholder { color: #b5bcb1; }
   .review-filters button, .bookmark-button { min-height: 30px; padding: 5px 6px; }
   .review-meta { margin: 8px 0 6px; }
   .progress-track, .review-controls { margin-top: 8px; }
+  .order-controls .shuffle-button { gap: 4px; padding: 8px 6px; }
+  .pagination { gap: 6px; }
   .mode { gap: 7px; padding: 12px 8px; }
   .mode-icon { width: 27px; height: 27px; }
   .mode small { font-size: 9px; }

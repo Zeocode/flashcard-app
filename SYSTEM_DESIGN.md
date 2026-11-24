@@ -14,7 +14,7 @@ server, or external data dependency.
 2. Generate a deck, correcting the input if no valid cards can be made.
    Successful generation opens the flashcards tab.
 3. Flip cards to reveal their content, move between cards, shuffle the deck,
-   bookmark or star cards for focused review, hide cards that are not required,
+   restore source order with Sequence, bookmark or star cards for focused review, hide cards that are not required,
    or adjust flashcard text size with the
    up and down buttons.
 4. Switch between the input and flashcards tabs to edit or review the deck.
@@ -53,7 +53,8 @@ back. Empty input and invalid Q&A do not replace the existing deck.
 - **App state:** React owns the editor, deck, review position, and revealed
   state. Statuses use card IDs and the review filter selects a subset without
   removing cards. Starred cards are always bookmarked, while not-required cards
-  are hidden outside their own filter. Shuffle preserves card content and status.
+  are hidden outside their own filter. Shuffle preserves card content and status;
+  Sequence restores the source order and starts at the first card in the active filter.
 - **Theme:** The initial theme follows the device preference unless a previous
   selection is saved. The theme toggle is available on both screens.
 - **Persistence:** A versioned local-storage record is read at startup and

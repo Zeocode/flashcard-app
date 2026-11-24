@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCards } from './parser.js';
-import { readBookmarkSource } from './bookmark-source.js';
+import { readBookmarkSource, sourceOrder } from './bookmark-source.js';
 import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from './bookmark-directory.js';
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './card-status.js';
 
@@ -86,6 +86,7 @@ function Icon({ name, size = 18, className = '' }) {
     up: <><path d="M12 19V5" /><path d="m7 10 5-5 5 5" /></>,
     down: <><path d="M12 5v14" /><path d="m7 14 5 5 5-5" /></>,
     shuffle: <><path d="M3 7h3c5 0 7 10 12 10h3" /><path d="m18 14 3 3-3 3" /><path d="M3 17h3c2 0 3.5-1.6 5-3.5M14 8.5C15.2 7.5 16.4 7 18 7h3" /><path d="m18 4 3 3-3 3" /></>,
+    sequence: <><path d="M8 6h12M8 12h12M8 18h12" /><path d="M4 5v2m-1 5h2l-2 2h2m-2 3h2l-1 1 1 1H3" /></>,
     flip: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2" /></>,
     book: <><path d="M4 5.5c2.8-1 5.5-.5 8 1.2 2.5-1.7 5.2-2.2 8-1.2v13c-2.8-1-5.5-.5-8 1.2-2.5-1.7-5.2-2.2-8-1.2z" /><path d="M12 6.7v13" /></>,
     bookmark: <path d="M6 4h12v17l-6-4-6 4z" />,
@@ -139,11 +140,11 @@ function App() {
       if (!active || !handle) return;
       setDirectory(handle);
       if (saved.state.cards.length && await handle.queryPermission({ mode: 'readwrite' }) === 'granted') {
-        const sourceOrder = [...saved.state.cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
-        const entries = await readBookmarks(handle, sourceOrder[0].front);
+        const orderedCards = sourceOrder(saved.state.cards);
+        const entries = await readBookmarks(handle, orderedCards[0].front);
         if (active && entries !== null) {
           savedEntriesRef.current = entries;
-          const restored = restoreStatuses(sourceOrder, entries);
+          const restored = restoreStatuses(orderedCards, entries);
           setStatuses(restored);
           if (Object.keys(restored).some((type) => restored[type].length < entries[type].length)) setMessage('Some saved card statuses could not be matched to the current source.');
         }
@@ -528,6 +529,13 @@ function App() {
     setFlipped(false);
   }
 
+  function followSequence() {
+    const orderedCards = sourceOrder(cards);
+    setCards(orderedCards);
+    setIndex(orderedCards.indexOf(cardsForReview(orderedCards, statuses, reviewFilter)[0]));
+    setFlipped(false);
+  }
+
   return (
     <div className="app-shell" data-theme={theme}>
       <main>
@@ -625,7 +633,10 @@ function App() {
                 </button>
                 <div className="progress-track" aria-label={`Card ${reviewIndex + 1} of ${reviewCards.length}`}><span style={{ width: `${((reviewIndex + 1) / reviewCards.length) * 100}%` }} /></div>
                 <div className="review-controls">
-                  <button type="button" className="shuffle-button" onClick={shuffle} disabled={reviewCards.length < 2}><Icon name="shuffle" size={17} /> Shuffle</button>
+                  <div className="order-controls">
+                    <button type="button" className="shuffle-button" onClick={shuffle} disabled={reviewCards.length < 2}><Icon name="shuffle" size={17} /> Shuffle</button>
+                    <button type="button" className="shuffle-button" onClick={followSequence} disabled={cards.length < 2} title="Restore original source order"><Icon name="sequence" size={17} /> Sequence</button>
+                  </div>
                   <div className="pagination"><button type="button" aria-label="Previous card" onClick={() => navigate(reviewIndex - 1)} disabled={reviewIndex === 0}><Icon name="back" /></button><span>{reviewIndex + 1} <span>/</span> {reviewCards.length}</span><button type="button" aria-label="Next card" onClick={() => navigate(reviewIndex + 1)} disabled={reviewIndex === reviewCards.length - 1}><Icon name="arrow" /></button></div>
                 </div>
               </>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookmarkEntries, readBookmarkSource, restoreBookmarks } from '../src/bookmark-source.js';
+import { bookmarkEntries, readBookmarkSource, restoreBookmarks, sourceOrder } from '../src/bookmark-source.js';
 import { bookmarkFileName, readBookmarks, saveBookmarks } from '../src/bookmark-directory.js';
 import { parseCards } from '../src/parser.js';
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from '../src/card-status.js';
@@ -105,4 +105,16 @@ test('statuses restore duplicate cards after shuffling', () => {
     notRequired: bookmarkEntries(shuffled, ['card-0']),
   };
   assert.deepEqual(restoreStatuses(shuffled, entries), { bookmarks: ['card-1'], starred: ['card-1'], notRequired: ['card-0'] });
+});
+
+test('source sequence restores numeric order without changing cards or filters', () => {
+  const cards = Array.from({ length: 12 }, (_, index) => ({ id: `card-${index}`, front: `Card ${index}`, back: 'Body' }));
+  const shuffled = [cards[10], cards[2], cards[11], ...cards.filter((card) => ![2, 10, 11].includes(Number(card.id.slice(5))))];
+  const ordered = sourceOrder(shuffled);
+  assert.deepEqual(ordered, cards);
+  assert.equal(shuffled[0].id, 'card-10');
+  const statuses = { bookmarks: ['card-10', 'card-2'], starred: ['card-10'], notRequired: ['card-2'] };
+  assert.deepEqual(cardsForReview(ordered, statuses, 'bookmarks').map((card) => card.id), ['card-10']);
+  assert.deepEqual(cardsForReview(ordered, statuses, 'notRequired').map((card) => card.id), ['card-2']);
+  assert.deepEqual(sourceOrder([]), []);
 });

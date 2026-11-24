@@ -1,6 +1,10 @@
 const PREFIX = '<!-- flashcards-bookmarks:v1 ';
 const SUFFIX = ' -->';
 
+export function sourceOrder(cards) {
+  return [...cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
+}
+
 export function readBookmarkSource(source) {
   const text = source.replace(/^\uFEFF/, '');
   if (!text.startsWith(PREFIX)) return { content: source, entries: [], error: '' };
@@ -18,7 +22,7 @@ export function readBookmarkSource(source) {
 
 export function bookmarkEntries(cards, bookmarks) {
   const counts = new Map();
-  return [...cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5))).flatMap((card) => {
+  return sourceOrder(cards).flatMap((card) => {
     const key = JSON.stringify([card.front, card.back]);
     const occurrence = counts.get(key) || 0;
     counts.set(key, occurrence + 1);

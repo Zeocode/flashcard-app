@@ -8,6 +8,8 @@ Use the **Paste your content** and **Review flashcards** tabs to switch
 between editing and reviewing. Creating a deck opens the review tab.
 In the review screen, use the left and right arrow keys to navigate and Enter
 to flip the card. Tab controls retain their usual keyboard behavior.
+Use **Sequence** beside Shuffle to restore the original source order and start
+at the first card in the current filter.
 Use the up and down arrows above a flashcard to adjust its text size; the
 setting is saved in your browser.
 Use the theme button next to the tabs to switch between light and dark mode.
