@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCards } from './parser.js';
-import { bookmarkEntries, readBookmarkSource, restoreBookmarks } from './bookmark-source.js';
+import { readBookmarkSource } from './bookmark-source.js';
 import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from './bookmark-directory.js';
+import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './card-status.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
@@ -37,6 +38,8 @@ const initialState = {
   index: 0,
   fontSize: DEFAULT_FONT_SIZE,
   bookmarks: [],
+  starred: [],
+  notRequired: [],
   notesFormat: 'text',
 };
 
@@ -64,10 +67,12 @@ function readSavedState() {
     ) {
       throw new Error('Invalid saved deck');
     }
-    const bookmarks = Array.isArray(data.bookmarks)
-      ? [...new Set(data.bookmarks.filter((id) => typeof id === 'string' && data.cards.some((card) => card.id === id)))]
+    const savedIds = (ids) => Array.isArray(ids)
+      ? [...new Set(ids.filter((id) => typeof id === 'string' && data.cards.some((card) => card.id === id)))]
       : [];
-    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
+    const starred = savedIds(data.starred);
+    const bookmarks = [...new Set([...savedIds(data.bookmarks), ...starred])];
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, starred, notRequired: savedIds(data.notRequired), notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
   } catch {
     return { state: defaultState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
   }
@@ -84,6 +89,8 @@ function Icon({ name, size = 18, className = '' }) {
     flip: <><path d="M20 7v5h-5" /><path d="M4 17v-5h5" /><path d="M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2" /></>,
     book: <><path d="M4 5.5c2.8-1 5.5-.5 8 1.2 2.5-1.7 5.2-2.2 8-1.2v13c-2.8-1-5.5-.5-8 1.2-2.5-1.7-5.2-2.2-8-1.2z" /><path d="M12 6.7v13" /></>,
     bookmark: <path d="M6 4h12v17l-6-4-6 4z" />,
+    star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />,
+    exclude: <><circle cx="12" cy="12" r="9" /><path d="m6 6 12 12" /></>,
     copy: <><rect x="8" y="8" width="11" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" /></>,
     moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
@@ -108,8 +115,8 @@ function App() {
   const [sourceBookmarkStatus, setSourceBookmarkStatus] = useState('');
   const [cards, setCards] = useState(saved.state.cards);
   const [index, setIndex] = useState(saved.state.index);
-  const [bookmarks, setBookmarks] = useState(saved.state.bookmarks);
-  const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
+  const [statuses, setStatuses] = useState({ bookmarks: saved.state.bookmarks, starred: saved.state.starred, notRequired: saved.state.notRequired });
+  const [reviewFilter, setReviewFilter] = useState('all');
   const [fontSize, setFontSize] = useState(saved.state.fontSize);
   const [theme, setTheme] = useState(saved.state.theme);
   const [flipped, setFlipped] = useState(false);
@@ -120,10 +127,10 @@ function App() {
   const reviewTabRef = useRef(null);
   const flashcardRef = useRef(null);
   const focusCardAfterGenerate = useRef(false);
-  const bookmarkedFilterRef = useRef(null);
+  const filtersRef = useRef(null);
   const fileRequestRef = useRef(0);
   const fileContentsRef = useRef(null);
-  const savedEntriesRef = useRef([]);
+  const savedEntriesRef = useRef(emptyStatuses());
   const bookmarkOperationRef = useRef(false);
 
   useEffect(() => {
@@ -136,9 +143,9 @@ function App() {
         const entries = await readBookmarks(handle, sourceOrder[0].front);
         if (active && entries !== null) {
           savedEntriesRef.current = entries;
-          const restored = restoreBookmarks(sourceOrder, entries);
-          setBookmarks(restored);
-          if (restored.length < entries.length) setMessage('Some saved bookmarks could not be matched to the current source.');
+          const restored = restoreStatuses(sourceOrder, entries);
+          setStatuses(restored);
+          if (Object.keys(restored).some((type) => restored[type].length < entries[type].length)) setMessage('Some saved card statuses could not be matched to the current source.');
         }
       } else if (active && saved.state.cards.length) {
         setBookmarkError('Reconnect the bookmark folder to restore saved bookmarks.');
@@ -153,15 +160,22 @@ function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, bookmarks, notesFormat }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, ...statuses, notesFormat }));
     } catch {
       setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
     }
-  }, [mode, source, cards, index, fontSize, theme, bookmarks, notesFormat]);
+  }, [mode, source, cards, index, fontSize, theme, statuses, notesFormat]);
 
-  const reviewCards = bookmarkedOnly ? cards.filter((card) => bookmarks.includes(card.id)) : cards;
+  const reviewCards = cardsForReview(cards, statuses, reviewFilter);
   const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
   const reviewIndex = currentCard ? reviewCards.indexOf(currentCard) : -1;
+
+  useEffect(() => {
+    if (!currentCard && reviewCards.length) {
+      setIndex(cards.indexOf(reviewCards[0]));
+      setFlipped(false);
+    }
+  }, [cards, currentCard, reviewCards]);
 
   useEffect(() => {
     let active = true;
@@ -187,9 +201,9 @@ function App() {
         if (entries === null) {
           setSourceBookmarkStatus('No bookmark file found for this source.');
         } else {
-          const restored = restoreBookmarks(parsed.cards, entries);
-          const unmatched = entries.length - restored.length;
-          setSourceBookmarkStatus(unmatched ? `${unmatched} saved ${unmatched === 1 ? 'bookmark' : 'bookmarks'} could not be matched.` : '');
+          const restored = restoreStatuses(parsed.cards, entries);
+          const unmatched = Object.keys(restored).some((type) => restored[type].length < entries[type].length);
+          setSourceBookmarkStatus(unmatched ? 'Some saved card statuses could not be matched.' : '');
         }
       } catch (err) {
         if (active) setSourceBookmarkStatus(`Could not search bookmark folder: ${err.message}`);
@@ -333,7 +347,7 @@ function App() {
     }
     bookmarkOperationRef.current = true;
     setBookmarkBusy(true);
-    let entries = tagged.entries;
+    let entries = { ...emptyStatuses(), bookmarks: tagged.entries };
     let notice = '';
     try {
       if (directory && await directory.queryPermission({ mode: 'readwrite' }) === 'granted') {
@@ -347,17 +361,17 @@ function App() {
     } catch (err) {
       notice = `Could not read the bookmark file: ${err.message}. Reconnect the folder to retry.`;
     }
-    const restored = restoreBookmarks(result.cards, entries);
+    const restored = restoreStatuses(result.cards, entries);
     savedEntriesRef.current = entries;
     setCards(result.cards);
     setIndex(0);
-    setBookmarks(restored);
-    setBookmarkedOnly(false);
+    setStatuses(restored);
+    setReviewFilter('all');
     setFlipped(false);
     setError('');
     if (tagged.content !== source) setSource(tagged.content);
     setBookmarkError(notice);
-    setMessage(restored.length < entries.length ? 'Some saved bookmarks could not be matched to the current source.' : '');
+    setMessage(Object.keys(restored).some((type) => restored[type].length < entries[type].length) ? 'Some saved card statuses could not be matched to the current source.' : '');
     focusCardAfterGenerate.current = true;
     selectTab('review');
     bookmarkOperationRef.current = false;
@@ -393,12 +407,10 @@ function App() {
     return () => window.removeEventListener('keydown', handleReviewKeyDown);
   }, [activeTab, currentCard, reviewIndex, reviewCards, cards]);
 
-  function setReviewFilter(onlyBookmarks) {
-    setBookmarkedOnly(onlyBookmarks);
-    if (onlyBookmarks && !bookmarks.includes(cards[index]?.id)) {
-      const firstBookmark = cards.findIndex((card) => bookmarks.includes(card.id));
-      if (firstBookmark !== -1) setIndex(firstBookmark);
-    }
+  function changeReviewFilter(filter) {
+    const filtered = cardsForReview(cards, statuses, filter);
+    setReviewFilter(filter);
+    if (filtered.length && !filtered.some((card) => card.id === cards[index]?.id)) setIndex(cards.indexOf(filtered[0]));
     setFlipped(false);
   }
 
@@ -451,19 +463,18 @@ function App() {
       const entries = await readBookmarks(handle, heading);
       if (entries !== null) {
         savedEntriesRef.current = entries;
-        const sourceOrder = [...cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
-        const restored = restoreBookmarks(sourceOrder, entries);
-        setBookmarks(restored);
-        setBookmarkedOnly(false);
-        if (restored.length < entries.length) setMessage('Some saved bookmarks could not be matched to the current source.');
+        const restored = restoreStatuses(cards, entries);
+        setStatuses(restored);
+        setReviewFilter('all');
+        if (Object.keys(restored).some((type) => restored[type].length < entries[type].length)) setMessage('Some saved card statuses could not be matched to the current source.');
         else setMessage('Bookmark folder connected.');
       } else {
-        if (bookmarks.length) {
-          savedEntriesRef.current = await saveBookmarks(handle, heading, cards, bookmarks, savedEntriesRef.current);
-          setMessage('Existing bookmarks saved in the working directory.');
+        if (Object.values(statuses).some((ids) => ids.length)) {
+          savedEntriesRef.current = await saveBookmarks(handle, heading, cards, statuses, savedEntriesRef.current);
+          setMessage('Existing card statuses saved in the working directory.');
         } else {
-          savedEntriesRef.current = [];
-          setMessage('Bookmark folder connected. Bookmark a card to save it.');
+          savedEntriesRef.current = emptyStatuses();
+          setMessage('Bookmark folder connected.');
         }
       }
     } catch (err) {
@@ -474,8 +485,8 @@ function App() {
     }
   }
 
-  async function toggleBookmark() {
-    if (bookmarkOperationRef.current) return;
+  async function toggleCardStatus(type) {
+    if (bookmarkOperationRef.current || !currentCard) return;
     bookmarkOperationRef.current = true;
     setBookmarkBusy(true);
     setBookmarkError('');
@@ -483,30 +494,23 @@ function App() {
       const handle = await connectDirectory();
       const heading = cards.find((card) => card.id === 'card-0').front;
       const existing = await readBookmarks(handle, heading);
-      const sourceOrder = [...cards].sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)));
-      const existingIds = existing === null ? bookmarks : restoreBookmarks(sourceOrder, existing);
-      const allBookmarks = existingIds;
-      const nextBookmarks = bookmarks.includes(currentCard.id) ? allBookmarks.filter((id) => id !== currentCard.id) : [...new Set([...allBookmarks, currentCard.id])];
-      savedEntriesRef.current = await saveBookmarks(handle, heading, cards, nextBookmarks, existing ?? savedEntriesRef.current);
+      const currentStatuses = existing === null ? statuses : restoreStatuses(cards, existing);
+      const nextStatuses = toggleStatus(currentStatuses, type, currentCard.id);
+      savedEntriesRef.current = await saveBookmarks(handle, heading, cards, nextStatuses, existing ?? savedEntriesRef.current);
       setDirectoryRevision((value) => value + 1);
-      setMessage('Bookmarks saved in the working directory.');
-      if (bookmarks.includes(currentCard.id)) {
-      const remaining = nextBookmarks;
-      setBookmarks(remaining);
-      if (bookmarkedOnly) {
-        const remainingCards = cards.filter((card) => remaining.includes(card.id));
+      setMessage('Card status saved in the working directory.');
+      setStatuses(nextStatuses);
+      const remainingCards = cardsForReview(cards, nextStatuses, reviewFilter);
+      if (!remainingCards.some((card) => card.id === currentCard.id)) {
         if (remainingCards.length) {
           setIndex(cards.indexOf(remainingCards[Math.min(reviewIndex, remainingCards.length - 1)]));
         } else {
-          bookmarkedFilterRef.current?.focus();
+          filtersRef.current?.querySelector('[aria-pressed="true"]')?.focus();
         }
         setFlipped(false);
       }
-      } else {
-        setBookmarks(nextBookmarks);
-      }
     } catch (err) {
-      setBookmarkError(err.name === 'AbortError' ? 'Bookmark not changed: folder selection was cancelled.' : `Bookmark not saved: ${err.message}`);
+      setBookmarkError(err.name === 'AbortError' ? 'Card status not changed: folder selection was cancelled.' : `Card status not saved: ${err.message}`);
     } finally {
       bookmarkOperationRef.current = false;
       setBookmarkBusy(false);
@@ -520,7 +524,7 @@ function App() {
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     setCards(shuffled);
-    setIndex(bookmarkedOnly ? shuffled.findIndex((card) => bookmarks.includes(card.id)) : 0);
+    setIndex(shuffled.indexOf(cardsForReview(shuffled, statuses, reviewFilter)[0]));
     setFlipped(false);
   }
 
@@ -574,7 +578,7 @@ function App() {
             <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? (notesFormat === 'markdown' ? 'Each Markdown heading starts a new card.' : 'Separate each idea with two blank lines.') : 'End each question with a question mark, then add its answer.'}</div>
             {error && <p id="input-error" className="error" role="alert">{error}</p>}
             <button type="button" className="generate-button" onClick={generate} disabled={fileLoading || bookmarkBusy || !directoryReady}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
-            {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck. Bookmarks are loaded from your working directory.</p>}
+            {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck. Card statuses are loaded from your working directory.</p>}
             <div className="privacy-note"><span>✦</span> Just you and your ideas. Saved only in this browser.</div>
           </section>
 
@@ -586,11 +590,17 @@ function App() {
               </div>
               {cards.length > 0 && (
                 <div className="review-toolbar">
-                  <div className="review-filters" role="group" aria-label="Review cards">
-                    <button type="button" aria-pressed={!bookmarkedOnly} onClick={() => setReviewFilter(false)}>All cards</button>
-                    <button ref={bookmarkedFilterRef} type="button" aria-pressed={bookmarkedOnly} onClick={() => setReviewFilter(true)}>Bookmarked ({bookmarks.length})</button>
+                  <div ref={filtersRef} className="review-filters" role="group" aria-label="Review cards">
+                    <button type="button" aria-pressed={reviewFilter === 'all'} onClick={() => changeReviewFilter('all')}>All cards</button>
+                    <button type="button" aria-pressed={reviewFilter === 'bookmarks'} onClick={() => changeReviewFilter('bookmarks')}>Bookmarked ({cardsForReview(cards, statuses, 'bookmarks').length})</button>
+                    <button type="button" aria-pressed={reviewFilter === 'starred'} onClick={() => changeReviewFilter('starred')}>Starred ({cardsForReview(cards, statuses, 'starred').length})</button>
+                    <button type="button" aria-pressed={reviewFilter === 'notRequired'} onClick={() => changeReviewFilter('notRequired')}>Not required ({statuses.notRequired.length})</button>
                   </div>
-                  {currentCard && <button type="button" className="bookmark-button" aria-pressed={bookmarks.includes(currentCard.id)} onClick={toggleBookmark} disabled={bookmarkBusy || !directoryReady}><Icon name="bookmark" size={16} /> Bookmark</button>}
+                  {currentCard && <>
+                    <button type="button" className="bookmark-button" aria-pressed={statuses.bookmarks.includes(currentCard.id)} onClick={() => toggleCardStatus('bookmarks')} disabled={bookmarkBusy || !directoryReady}><Icon name="bookmark" size={16} /> Bookmark</button>
+                    <button type="button" className="bookmark-button" aria-pressed={statuses.starred.includes(currentCard.id)} onClick={() => toggleCardStatus('starred')} disabled={bookmarkBusy || !directoryReady}><Icon name="star" size={16} /> Star</button>
+                    <button type="button" className="bookmark-button exclude-button" aria-pressed={statuses.notRequired.includes(currentCard.id)} onClick={() => toggleCardStatus('notRequired')} disabled={bookmarkBusy || !directoryReady}><Icon name="exclude" size={16} /> Not required</button>
+                  </>}
                   <button type="button" className="bookmark-button" onClick={() => reconnectDirectory(false)} disabled={bookmarkBusy || !directoryReady}>{directory ? 'Reconnect folder' : 'Choose folder'}</button>
                   {directory && <button type="button" className="bookmark-button" onClick={() => reconnectDirectory(true)} disabled={bookmarkBusy || !directoryReady}>Change folder</button>}
                 </div>
@@ -607,7 +617,7 @@ function App() {
 
             {currentCard ? (
               <>
-                <div className="review-meta"><span>{bookmarkedOnly ? 'BOOKMARKED CARDS' : 'YOUR STUDY DECK'}</span><span>{String(reviewIndex + 1).padStart(2, '0')} / {String(reviewCards.length).padStart(2, '0')}</span></div>
+                <div className="review-meta"><span>{{ all: 'YOUR STUDY DECK', bookmarks: 'BOOKMARKED CARDS', starred: 'STARRED CARDS', notRequired: 'NOT REQUIRED CARDS' }[reviewFilter]}</span><span>{String(reviewIndex + 1).padStart(2, '0')} / {String(reviewCards.length).padStart(2, '0')}</span></div>
                 <button ref={flashcardRef} type="button" className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped(!flipped)} aria-label={`${flipped ? 'Answer' : 'Question'}: ${flipped ? currentCard.back : currentCard.front}. Click to flip card.`}>
                   <span className="card-top"><span><span className="card-dot" /> {flipped ? 'THE ANSWER' : 'THINK ABOUT IT'}</span><Icon name="spark" size={19} /></span>
                   <span className="card-content" style={{ fontSize: `${fontSize}px` }}>{flipped ? currentCard.back : currentCard.front}</span>
@@ -619,10 +629,10 @@ function App() {
                   <div className="pagination"><button type="button" aria-label="Previous card" onClick={() => navigate(reviewIndex - 1)} disabled={reviewIndex === 0}><Icon name="back" /></button><span>{reviewIndex + 1} <span>/</span> {reviewCards.length}</span><button type="button" aria-label="Next card" onClick={() => navigate(reviewIndex + 1)} disabled={reviewIndex === reviewCards.length - 1}><Icon name="arrow" /></button></div>
                 </div>
               </>
-            ) : bookmarkedOnly ? (
+            ) : cards.length > 0 ? (
               <div className="empty-review" role="status">
-                <h3>No bookmarks yet.</h3>
-                <p>Switch to All cards and bookmark cards you want to revisit.</p>
+                <h3>{reviewFilter === 'all' ? 'No required cards.' : reviewFilter === 'bookmarks' ? 'No bookmarked cards.' : reviewFilter === 'starred' ? 'No starred cards.' : 'No cards marked not required.'}</h3>
+                <p>{reviewFilter === 'all' ? 'Open Not required to restore cards to your study deck.' : reviewFilter === 'notRequired' ? 'Mark a card not required to hide it from your study deck.' : 'Switch to All cards to mark cards, or check Not required for hidden cards.'}</p>
               </div>
             ) : (
               <div className="empty-review">

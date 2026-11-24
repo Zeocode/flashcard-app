@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { bookmarkEntries, readBookmarkSource, restoreBookmarks } from '../src/bookmark-source.js';
 import { bookmarkFileName, readBookmarks, saveBookmarks } from '../src/bookmark-directory.js';
 import { parseCards } from '../src/parser.js';
+import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from '../src/card-status.js';
 
 test('bookmark entries restore across all source formats', () => {
   for (const [mode, format, source] of [
@@ -52,8 +53,56 @@ test('directory files are named safely and preserve unmatched bookmarks', async 
   assert.equal(await readBookmarks(directory, heading), null);
   const cards = parseCards('notes', 'First\nBody\n\n\nSecond\nOther').cards;
   const missing = { front: 'Removed', back: 'Old', occurrence: 0 };
-  await saveBookmarks(directory, heading, cards, ['card-1'], [missing]);
-  assert.deepEqual(await readBookmarks(directory, heading), [missing, ...bookmarkEntries(cards, ['card-1'])]);
+  const previous = { bookmarks: [missing], starred: [missing], notRequired: [missing] };
+  const selected = { bookmarks: ['card-1'], starred: ['card-1'], notRequired: ['card-0'] };
+  const saved = await saveBookmarks(directory, heading, cards, selected, previous);
+  assert.deepEqual(await readBookmarks(directory, heading), saved);
+  assert.deepEqual(saved.bookmarks, [missing, ...bookmarkEntries(cards, ['card-1'])]);
+  assert.deepEqual(saved.starred, [missing, ...bookmarkEntries(cards, ['card-1'])]);
+  assert.deepEqual(saved.notRequired, [missing, ...bookmarkEntries(cards, ['card-0'])]);
+  assert.deepEqual(restoreStatuses(cards, saved), selected);
+  files.set(filename, JSON.stringify({ version: 1, heading, bookmarks: [missing] }));
+  assert.deepEqual(await readBookmarks(directory, heading), { bookmarks: [missing], starred: [], notRequired: [] });
+  files.set(filename, JSON.stringify({ version: 1, heading, bookmarks: [], starred: [missing], notRequired: [] }));
+  assert.deepEqual(await readBookmarks(directory, heading), { bookmarks: [missing], starred: [missing], notRequired: [] });
+  files.set(filename, JSON.stringify({ version: 1, heading, bookmarks: [], starred: 'invalid' }));
+  await assert.rejects(readBookmarks(directory, heading), /invalid/);
   files.set(filename, 'not json');
   await assert.rejects(readBookmarks(directory, heading), /not valid JSON/);
+});
+
+test('star implies bookmark while bookmark alone does not imply star', () => {
+  let statuses = toggleStatus(emptyStatuses(), 'bookmarks', 'card-0');
+  assert.deepEqual(statuses, { bookmarks: ['card-0'], starred: [], notRequired: [] });
+  statuses = toggleStatus(statuses, 'starred', 'card-1');
+  assert.deepEqual(statuses, { bookmarks: ['card-0', 'card-1'], starred: ['card-1'], notRequired: [] });
+  statuses = toggleStatus(statuses, 'starred', 'card-1');
+  assert.deepEqual(statuses, { bookmarks: ['card-0', 'card-1'], starred: [], notRequired: [] });
+  statuses = toggleStatus(statuses, 'starred', 'card-1');
+  statuses = toggleStatus(statuses, 'bookmarks', 'card-1');
+  assert.deepEqual(statuses, { bookmarks: ['card-0'], starred: [], notRequired: [] });
+});
+
+test('not-required cards are hidden in normal filters and can be restored', () => {
+  const cards = parseCards('notes', 'First\nBody\n\n\nSecond\nOther').cards;
+  let statuses = toggleStatus(emptyStatuses(), 'starred', 'card-0');
+  statuses = toggleStatus(statuses, 'notRequired', 'card-0');
+  assert.deepEqual(cardsForReview(cards, statuses, 'all').map((card) => card.id), ['card-1']);
+  assert.deepEqual(cardsForReview(cards, statuses, 'bookmarks'), []);
+  assert.deepEqual(cardsForReview(cards, statuses, 'starred'), []);
+  assert.deepEqual(cardsForReview(cards, statuses, 'notRequired').map((card) => card.id), ['card-0']);
+  statuses = toggleStatus(statuses, 'notRequired', 'card-0');
+  assert.deepEqual(cardsForReview(cards, statuses, 'starred').map((card) => card.id), ['card-0']);
+  assert.deepEqual(cardsForReview(cards, statuses, 'all').map((card) => card.id), ['card-0', 'card-1']);
+});
+
+test('statuses restore duplicate cards after shuffling', () => {
+  const cards = parseCards('notes', 'Same\nBody\n\n\nSame\nBody').cards;
+  const shuffled = [cards[1], cards[0]];
+  const entries = {
+    bookmarks: bookmarkEntries(shuffled, ['card-1']),
+    starred: bookmarkEntries(shuffled, ['card-1']),
+    notRequired: bookmarkEntries(shuffled, ['card-0']),
+  };
+  assert.deepEqual(restoreStatuses(shuffled, entries), { bookmarks: ['card-1'], starred: ['card-1'], notRequired: ['card-0'] });
 });

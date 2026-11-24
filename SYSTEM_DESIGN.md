@@ -14,14 +14,15 @@ server, or external data dependency.
 2. Generate a deck, correcting the input if no valid cards can be made.
    Successful generation opens the flashcards tab.
 3. Flip cards to reveal their content, move between cards, shuffle the deck,
-   bookmark cards for focused review, or adjust flashcard text size with the
+   bookmark or star cards for focused review, hide cards that are not required,
+   or adjust flashcard text size with the
    up and down buttons.
 4. Switch between the input and flashcards tabs to edit or review the deck.
 
-The current source, selected mode, generated cards, bookmarks, review position,
+The current source, selected mode, generated cards, card statuses, review position,
 text size, and light or dark theme are saved in browser local storage.
 The notes format is saved with the source.
-Generating a new deck replaces the current deck and restores bookmarks from the
+Generating a new deck replaces the current deck and restores card statuses from the
 working directory when permission is available. Data remains local.
 
 ## Input and card model
@@ -50,9 +51,9 @@ back. Empty input and invalid Q&A do not replace the existing deck.
 - **Parsing module:** Pure functions convert normalized input into cards and
   return actionable errors. This keeps parsing independent from React.
 - **App state:** React owns the editor, deck, review position, and revealed
-  state. Bookmarks use card IDs and the review filter selects a subset without
-  removing cards. Shuffle rearranges the existing cards without changing their
-  content or bookmarks.
+  state. Statuses use card IDs and the review filter selects a subset without
+  removing cards. Starred cards are always bookmarked, while not-required cards
+  are hidden outside their own filter. Shuffle preserves card content and status.
 - **Theme:** The initial theme follows the device preference unless a previous
   selection is saved. The theme toggle is available on both screens.
 - **Persistence:** A versioned local-storage record is read at startup and
@@ -60,11 +61,12 @@ back. Empty input and invalid Q&A do not replace the existing deck.
   not prevent the app from working; the UI informs the user when saving fails.
 - **Bookmarks:** A user-selected directory contains a versioned `.txt` JSON
   file keyed by the exact first heading; its safe filename includes a SHA-256
-  digest. Each bookmark stores card text and a duplicate occurrence number.
+  digest. Bookmarks, stars, and not-required marks each store card text and a
+  duplicate occurrence number. Files containing only bookmarks remain valid.
   Directory handles are remembered in IndexedDB and permissions may need to be
   re-granted. The editor searches the authorized directory when source changes;
   the suggested Windows path must be selected by the user because browsers
-  cannot access or preselect arbitrary paths. Unmatched bookmarks are preserved
+  cannot access or preselect arbitrary paths. Unmatched statuses are preserved
   when saving. Different sources
   with the same first heading share a file. Legacy source tags are read and
   removed from the editor when generating, but never written back.

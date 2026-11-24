@@ -58,23 +58,29 @@ export async function readBookmarks(directory, heading) {
   } catch {
     throw new Error('Bookmark file is not valid JSON.');
   }
-  if (data.version !== 1 || data.heading !== heading || !Array.isArray(data.bookmarks) ||
-      !data.bookmarks.every((entry) => entry && typeof entry.front === 'string' && typeof entry.back === 'string' && Number.isInteger(entry.occurrence) && entry.occurrence >= 0)) {
+  const validEntries = (entries) => Array.isArray(entries) && entries.every((entry) => entry && typeof entry.front === 'string' && typeof entry.back === 'string' && Number.isInteger(entry.occurrence) && entry.occurrence >= 0);
+  if (data.version !== 1 || data.heading !== heading || !validEntries(data.bookmarks) ||
+      (data.starred !== undefined && !validEntries(data.starred)) ||
+      (data.notRequired !== undefined && !validEntries(data.notRequired))) {
     throw new Error('Bookmark file is invalid or belongs to a different heading.');
   }
-  return data.bookmarks;
+  const key = (entry) => JSON.stringify([entry.front, entry.back, entry.occurrence]);
+  const bookmarks = new Map([...data.bookmarks, ...(data.starred || [])].map((entry) => [key(entry), entry]));
+  return { bookmarks: [...bookmarks.values()], starred: data.starred || [], notRequired: data.notRequired || [] };
 }
 
-export async function saveBookmarks(directory, heading, cards, bookmarks, previousEntries) {
+export async function saveBookmarks(directory, heading, cards, selections, previousEntries) {
   const allCurrent = bookmarkEntries(cards, cards.map((card) => card.id));
   const key = (entry) => JSON.stringify([entry.front, entry.back, entry.occurrence]);
   const currentKeys = new Set(allCurrent.map(key));
-  const unmatched = previousEntries.filter((entry) => !currentKeys.has(key(entry)));
-  const entries = [...unmatched, ...bookmarkEntries(cards, bookmarks)];
+  const entries = Object.fromEntries(['bookmarks', 'starred', 'notRequired'].map((type) => [
+    type,
+    [...previousEntries[type].filter((entry) => !currentKeys.has(key(entry))), ...bookmarkEntries(cards, selections[type])],
+  ]));
   const handle = await directory.getFileHandle(await bookmarkFileName(heading), { create: true });
   const writer = await handle.createWritable();
   try {
-    await writer.write(`${JSON.stringify({ version: 1, heading, bookmarks: entries }, null, 2)}\n`);
+    await writer.write(`${JSON.stringify({ version: 1, heading, ...entries }, null, 2)}\n`);
     await writer.close();
   } catch (error) {
     try { await writer.abort(); } catch { /* The stream may already be closed. */ }

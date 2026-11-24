@@ -85,6 +85,7 @@ textarea::placeholder { color: #b5bcb1; }
 .review-filters button, .bookmark-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 1px solid #dfe7db; border-radius: 5px; background: #fff; color: #52674b; padding: 8px 10px; font-size: 11px; font-weight: 700; }
 .review-filters button[aria-pressed="true"], .bookmark-button[aria-pressed="true"] { background: #e8f1e4; border-color: #9bb18d; color: #354d34; }
 .bookmark-button[aria-pressed="true"] svg { fill: currentColor; }
+.exclude-button[aria-pressed="true"] svg { fill: none; }
 .empty-review { flex: 1; min-height: 0; overflow-y: auto; display: flex; align-items: center; flex-direction: column; text-align: center; }
 .empty-review::before, .empty-review::after { content: ''; margin: auto; }
 .empty-art { width: 210px; height: 200px; position: relative; margin-bottom: 16px; }
@@ -174,6 +175,12 @@ textarea::placeholder { color: #b5bcb1; }
 }
 @media (max-width: 480px) {
   .panel { padding: 23px 20px; }
+  .review { padding: 14px; }
+  .review-heading { gap: 5px 8px; }
+  .review-toolbar, .review-filters { gap: 4px; }
+  .review-filters button, .bookmark-button { min-height: 30px; padding: 5px 6px; }
+  .review-meta { margin: 8px 0 6px; }
+  .progress-track, .review-controls { margin-top: 8px; }
   .mode { gap: 7px; padding: 12px 8px; }
   .mode-icon { width: 27px; height: 27px; }
   .mode small { font-size: 9px; }
