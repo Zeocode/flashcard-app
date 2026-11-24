@@ -3,6 +3,7 @@ import { parseCards } from './parser.js';
 import { readBookmarkSource, sourceOrder } from './bookmark-source.js';
 import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from './bookmark-directory.js';
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './card-status.js';
+import { reviewStep } from './review-navigation.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
@@ -41,6 +42,7 @@ const initialState = {
   starred: [],
   notRequired: [],
   notesFormat: 'text',
+  answersInNavigation: false,
 };
 
 function defaultTheme() {
@@ -72,7 +74,7 @@ function readSavedState() {
       : [];
     const starred = savedIds(data.starred);
     const bookmarks = [...new Set([...savedIds(data.bookmarks), ...starred])];
-    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, starred, notRequired: savedIds(data.notRequired), notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, starred, notRequired: savedIds(data.notRequired), notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, answersInNavigation: data.answersInNavigation === true, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
   } catch {
     return { state: defaultState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
   }
@@ -119,6 +121,7 @@ function App() {
   const [statuses, setStatuses] = useState({ bookmarks: saved.state.bookmarks, starred: saved.state.starred, notRequired: saved.state.notRequired });
   const [reviewFilter, setReviewFilter] = useState('all');
   const [fontSize, setFontSize] = useState(saved.state.fontSize);
+  const [answersInNavigation, setAnswersInNavigation] = useState(saved.state.answersInNavigation);
   const [theme, setTheme] = useState(saved.state.theme);
   const [flipped, setFlipped] = useState(false);
   const [error, setError] = useState('');
@@ -161,11 +164,11 @@ function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, ...statuses, notesFormat }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, ...statuses, notesFormat, answersInNavigation }));
     } catch {
       setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
     }
-  }, [mode, source, cards, index, fontSize, theme, statuses, notesFormat]);
+  }, [mode, source, cards, index, fontSize, theme, statuses, notesFormat, answersInNavigation]);
 
   const reviewCards = cardsForReview(cards, statuses, reviewFilter);
   const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
@@ -379,9 +382,11 @@ function App() {
     setBookmarkBusy(false);
   }
 
-  function navigate(nextIndex) {
-    setIndex(cards.indexOf(reviewCards[nextIndex]));
-    setFlipped(false);
+  function navigate(direction) {
+    const next = reviewStep(reviewIndex, reviewCards.length, flipped, answersInNavigation, direction);
+    if (!next) return;
+    setIndex(cards.indexOf(reviewCards[next.index]));
+    setFlipped(next.flipped);
   }
 
   useEffect(() => {
@@ -396,17 +401,13 @@ function App() {
         setFlipped((value) => !value);
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
-        const nextIndex = reviewIndex + (event.key === 'ArrowLeft' ? -1 : 1);
-        if (nextIndex >= 0 && nextIndex < reviewCards.length) {
-          setIndex(cards.indexOf(reviewCards[nextIndex]));
-          setFlipped(false);
-        }
+        navigate(event.key === 'ArrowLeft' ? -1 : 1);
       }
     }
 
     window.addEventListener('keydown', handleReviewKeyDown);
     return () => window.removeEventListener('keydown', handleReviewKeyDown);
-  }, [activeTab, currentCard, reviewIndex, reviewCards, cards]);
+  }, [activeTab, currentCard, reviewIndex, reviewCards, cards, flipped, answersInNavigation]);
 
   function changeReviewFilter(filter) {
     const filtered = cardsForReview(cards, statuses, filter);
@@ -637,7 +638,14 @@ function App() {
                     <button type="button" className="shuffle-button" onClick={shuffle} disabled={reviewCards.length < 2}><Icon name="shuffle" size={17} /> Shuffle</button>
                     <button type="button" className="shuffle-button" onClick={followSequence} disabled={cards.length < 2} title="Restore original source order"><Icon name="sequence" size={17} /> Sequence</button>
                   </div>
-                  <div className="pagination"><button type="button" aria-label="Previous card" onClick={() => navigate(reviewIndex - 1)} disabled={reviewIndex === 0}><Icon name="back" /></button><span>{reviewIndex + 1} <span>/</span> {reviewCards.length}</span><button type="button" aria-label="Next card" onClick={() => navigate(reviewIndex + 1)} disabled={reviewIndex === reviewCards.length - 1}><Icon name="arrow" /></button></div>
+                  <div className="navigation-controls">
+                    <fieldset className="answer-navigation-options">
+                      <legend className="visually-hidden">Answer navigation</legend>
+                      <label><input type="radio" name="answer-navigation" checked={!answersInNavigation} onChange={() => setAnswersInNavigation(false)} /> Flip</label>
+                      <label><input type="radio" name="answer-navigation" checked={answersInNavigation} onChange={() => setAnswersInNavigation(true)} /> Next</label>
+                    </fieldset>
+                    <div className="pagination"><button type="button" aria-label={answersInNavigation && flipped ? 'Previous: show question' : answersInNavigation ? 'Previous: show previous answer' : 'Previous card'} onClick={() => navigate(-1)} disabled={!reviewStep(reviewIndex, reviewCards.length, flipped, answersInNavigation, -1)}><Icon name="back" /></button><span>{reviewIndex + 1} <span>/</span> {reviewCards.length}</span><button type="button" aria-label={answersInNavigation && !flipped ? 'Next: show answer' : 'Next card'} onClick={() => navigate(1)} disabled={!reviewStep(reviewIndex, reviewCards.length, flipped, answersInNavigation, 1)}><Icon name="arrow" /></button></div>
+                  </div>
                 </div>
               </>
             ) : cards.length > 0 ? (

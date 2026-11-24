@@ -17,10 +17,13 @@ server, or external data dependency.
    restore source order with Sequence, bookmark or star cards for focused review, hide cards that are not required,
    or adjust flashcard text size with the
    up and down buttons.
+   Optionally, navigation steps through each question and answer in order;
+   previous retraces the same steps.
 4. Switch between the input and flashcards tabs to edit or review the deck.
 
 The current source, selected mode, generated cards, card statuses, review position,
 text size, and light or dark theme are saved in browser local storage.
+The answer-navigation preference is saved as well.
 The notes format is saved with the source.
 Generating a new deck replaces the current deck and restores card statuses from the
 working directory when permission is available. Data remains local.

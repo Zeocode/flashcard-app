@@ -116,8 +116,13 @@ textarea::placeholder { color: #b5bcb1; }
 .card-bottom > span:last-child { display: flex; align-items: center; gap: 6px; }
 .progress-track { height: 3px; flex-shrink: 0; background: #eef1eb; border-radius: 4px; margin-top: 18px; overflow: hidden; }
 .progress-track span { display: block; height: 100%; background: #a5b995; transition: width .2s; }
-.review-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.review-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-top: 18px; }
 .order-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.navigation-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.answer-navigation-options { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; color: #66745f; font-size: 11px; font-weight: 700; }
+.answer-navigation-options label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.answer-navigation-options input { margin: 0; accent-color: #52674b; }
 .shuffle-button, .pagination button { color: #71836a; border: 1px solid #e7ebe3; background: #fff; border-radius: 5px; }
 .shuffle-button { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; padding: 10px 12px; }
 .pagination { display: flex; gap: 13px; align-items: center; font-size: 11px; font-weight: 700; color: #66745f; }
@@ -134,6 +139,8 @@ textarea::placeholder { color: #b5bcb1; }
 }
 [data-theme="dark"] .review-filters button, [data-theme="dark"] .bookmark-button { color: #d3ddcf; background: #222b23; border-color: #536e50; }
 [data-theme="dark"] .review-filters button[aria-pressed="true"], [data-theme="dark"] .bookmark-button[aria-pressed="true"] { color: #eff8eb; background: #344735; border-color: #839f7a; }
+[data-theme="dark"] .answer-navigation-options { color: #bdcfb4; }
+[data-theme="dark"] .answer-navigation-options input { accent-color: #a9c59e; }
 [data-theme="dark"] .replace-note { color: #b0bcae; }
 [data-theme="dark"] .source-actions button { color: #d3ddcf; background: #222b23; border-color: #536e50; }
 [data-theme="dark"] .source-message { color: #bdcfb4; }
