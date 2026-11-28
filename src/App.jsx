@@ -43,6 +43,7 @@ const initialState = {
   starred: [],
   notRequired: [],
   notesFormat: 'text',
+  headingLevels: 'all',
   deckFormat: 'text',
   answersInNavigation: false,
 };
@@ -77,7 +78,7 @@ function readSavedState() {
     const starred = savedIds(data.starred);
     const bookmarks = [...new Set([...savedIds(data.bookmarks), ...starred])];
     const deckFormat = data.deckFormat === 'markdown' || (data.deckFormat === undefined && data.mode === 'notes' && data.notesFormat === 'markdown') ? 'markdown' : 'text';
-    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, starred, notRequired: savedIds(data.notRequired), notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', deckFormat, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, answersInNavigation: data.answersInNavigation === true, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
+    return { state: { mode: data.mode, source: data.source, cards: data.cards, index: data.index, bookmarks, starred, notRequired: savedIds(data.notRequired), notesFormat: data.notesFormat === 'markdown' ? 'markdown' : 'text', headingLevels: ['h1-h2', 'h1-h3'].includes(data.headingLevels) ? data.headingLevels : 'all', deckFormat, fontSize: data.fontSize ?? DEFAULT_FONT_SIZE, answersInNavigation: data.answersInNavigation === true, theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : defaultState.theme }, warning: '' };
   } catch {
     return { state: defaultState, warning: 'Your saved session could not be loaded. You can still create a new deck.' };
   }
@@ -109,6 +110,7 @@ function App() {
   const [mode, setMode] = useState(saved.state.mode);
   const [source, setSource] = useState(saved.state.source);
   const [notesFormat, setNotesFormat] = useState(saved.state.notesFormat);
+  const [headingLevels, setHeadingLevels] = useState(saved.state.headingLevels);
   const [fileLoading, setFileLoading] = useState(false);
   const [fileName, setFileName] = useState('');
   const [fileHandle, setFileHandle] = useState(null);
@@ -168,11 +170,11 @@ function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, ...statuses, notesFormat, deckFormat, answersInNavigation }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, mode, source, cards, index, fontSize, theme, ...statuses, notesFormat, headingLevels, deckFormat, answersInNavigation }));
     } catch {
       setStorageWarning('Your session could not be saved in this browser. You can still review your cards.');
     }
-  }, [mode, source, cards, index, fontSize, theme, statuses, notesFormat, deckFormat, answersInNavigation]);
+  }, [mode, source, cards, index, fontSize, theme, statuses, notesFormat, headingLevels, deckFormat, answersInNavigation]);
 
   const reviewCards = cardsForReview(cards, statuses, reviewFilter);
   const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
@@ -193,7 +195,7 @@ function App() {
     const timer = setTimeout(async () => {
       const tagged = readBookmarkSource(source);
       if (tagged.error) return;
-      const parsed = parseCards(mode, tagged.content, notesFormat);
+      const parsed = parseCards(mode, tagged.content, notesFormat, headingLevels);
       if (parsed.error || !parsed.cards.length) return;
       if (!directory) {
         setSourceBookmarkStatus('Choose the bookmark folder to search for saved bookmarks.');
@@ -218,7 +220,7 @@ function App() {
       }
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [source, mode, notesFormat, directory, directoryReady, directoryRevision, fileLoading]);
+  }, [source, mode, notesFormat, headingLevels, directory, directoryReady, directoryRevision, fileLoading]);
 
   useEffect(() => {
     if (flashcardRef.current) flashcardRef.current.scrollTop = 0;
@@ -348,7 +350,7 @@ function App() {
       setError(tagged.error);
       return;
     }
-    const result = parseCards(mode, tagged.content, notesFormat);
+    const result = parseCards(mode, tagged.content, notesFormat, headingLevels);
     if (result.error) {
       setError(result.error);
       return;
@@ -579,6 +581,7 @@ function App() {
             </div>
             <div className="editor-options">
               {mode === 'notes' && <div className="notes-format"><label htmlFor="notes-format">Notes format</label><select id="notes-format" value={notesFormat} disabled={fileLoading} onChange={(event) => { setNotesFormat(event.target.value); setError(''); }}><option value="text">Plain text</option><option value="markdown">Markdown headings</option></select></div>}
+              {mode === 'notes' && notesFormat === 'markdown' && <div className="notes-format"><label htmlFor="heading-levels">Split at</label><select id="heading-levels" value={headingLevels} disabled={fileLoading} onChange={(event) => { setHeadingLevels(event.target.value); setError(''); }}><option value="all">All headings</option><option value="h1-h2">Level 1 and 2 headings</option><option value="h1-h3">Level 1 to 3 headings</option></select></div>}
               <p className="bookmark-directory-hint">Suggested bookmark folder: {SUGGESTED_BOOKMARK_DIRECTORY} <button type="button" className="copy-directory" aria-label="Copy suggested bookmark folder" title="Copy suggested bookmark folder" onClick={copyBookmarkDirectory}><Icon name="copy" size={16} /></button></p>
             </div>
             <textarea id="source" value={source} onChange={(event) => { fileRequestRef.current += 1; setFileLoading(false); setSource(event.target.value); setError(''); setMessage(''); }} placeholder={mode === 'notes' ? (notesFormat === 'markdown' ? '# Heading\nNotes for this card.\n\n## Next heading\nNotes for the next card.' : 'Paste your notes here...\n\n\nPut two blank lines between each idea.') : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby={error ? 'input-hint input-error' : 'input-hint'} />
@@ -589,7 +592,7 @@ function App() {
               <button type="button" onClick={connectSourceDirectory} disabled={!directoryReady || bookmarkBusy || fileLoading}>{directory ? 'Reconnect bookmark folder' : 'Choose bookmark folder'}</button>
             </div>
             {sourceBookmarkStatus && <p className="bookmark-directory-hint" role="status">{sourceBookmarkStatus}</p>}
-            <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? (notesFormat === 'markdown' ? 'Each Markdown heading starts a new card.' : 'Separate each idea with two blank lines.') : 'End each question with a question mark, then add its answer.'}</div>
+            <div id="input-hint" className="input-hint"><span className="hint-icon">i</span>{mode === 'notes' ? (notesFormat === 'markdown' ? (headingLevels === 'all' ? 'Each Markdown heading starts a new card.' : `Level 1 to ${headingLevels === 'h1-h2' ? 2 : 3} headings start cards; deeper headings stay in the card.`) : 'Separate each idea with two blank lines.') : 'End each question with a question mark, then add its answer.'}</div>
             {error && <p id="input-error" className="error" role="alert">{error}</p>}
             <button type="button" className="generate-button" onClick={generate} disabled={fileLoading || bookmarkBusy || !directoryReady}><span><Icon name="spark" size={18} /> Create flashcards</span><Icon name="arrow" size={18} /></button>
             {cards.length > 0 && <p className="replace-note">Creating a new deck replaces the current deck. Card statuses are loaded from your working directory.</p>}

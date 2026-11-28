@@ -74,7 +74,13 @@ A single-line idea appears on both sides.
 
 For **Markdown notes**, every heading (including subheadings and underlined
 headings) starts a card, with the heading on the front and text up to the
-next heading on the back. Start the file with a heading. Headings inside
+next heading on the back. Alternatively, select **Level 1 and 2 headings**
+under **Split at** to start cards only at `#` and `##` headings (including
+underlined level 1 and 2 headings), or **Level 1 to 3 headings** to include
+`###` as well; deeper headings remain in the card.
+Start the file with a heading selected for splitting. Changing the split
+option can change card contents, so previously saved statuses for changed
+cards may not match until the original split option is selected again. Headings inside
 fenced code blocks do not start cards. Flashcards render Markdown formatting,
 including lists, links, tables, and code, without showing markup. Links open in
 a new tab; images are shown as their alt text. Source text and bookmark

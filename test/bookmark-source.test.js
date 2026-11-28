@@ -17,6 +17,28 @@ test('bookmark entries restore across all source formats', () => {
   }
 });
 
+test('restricted Markdown segmentation restores saved card statuses', () => {
+  const source = '# First\n### Detail\nBody\n## Second\n### More\nText';
+  const cards = parseCards('notes', source, 'markdown', 'h1-h2').cards;
+  const entries = {
+    bookmarks: bookmarkEntries(cards, ['card-1']),
+    starred: bookmarkEntries(cards, ['card-1']),
+    notRequired: bookmarkEntries(cards, ['card-0']),
+  };
+  assert.deepEqual(restoreStatuses(parseCards('notes', source, 'markdown', 'h1-h2').cards, entries), {
+    bookmarks: ['card-1'], starred: ['card-1'], notRequired: ['card-0'],
+  });
+  const levelThreeCards = parseCards('notes', source, 'markdown', 'h1-h3').cards;
+  const levelThreeEntries = {
+    bookmarks: bookmarkEntries(levelThreeCards, ['card-1']),
+    starred: bookmarkEntries(levelThreeCards, ['card-1']),
+    notRequired: bookmarkEntries(levelThreeCards, ['card-3']),
+  };
+  assert.deepEqual(restoreStatuses(parseCards('notes', source, 'markdown', 'h1-h3').cards, levelThreeEntries), {
+    bookmarks: ['card-1'], starred: ['card-1'], notRequired: ['card-3'],
+  });
+});
+
 test('duplicate cards and shuffled deck preserve the bookmarked occurrence', () => {
   const cards = parseCards('notes', 'Same\nBody\n\n\nSame\nBody').cards;
   const entries = bookmarkEntries([cards[1], cards[0]], ['card-1']);

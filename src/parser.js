@@ -18,7 +18,9 @@ export function parseNotes(input) {
   return { cards, error: '' };
 }
 
-export function parseMarkdown(input) {
+export function parseMarkdown(input, headingLevels = 'all') {
+  if (!['all', 'h1-h2', 'h1-h3'].includes(headingLevels)) return { cards: [], error: 'Choose a valid Markdown heading level.' };
+  const maxLevel = headingLevels === 'h1-h2' ? 2 : headingLevels === 'h1-h3' ? 3 : 6;
   const text = normalize(input);
   if (!text) return { cards: [], error: 'Add some Markdown notes before creating your cards.' };
 
@@ -51,7 +53,8 @@ export function parseMarkdown(input) {
 
     const atx = line.match(/^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$/);
     const setext = !atx && line.trim() && i + 1 < lines.length && /^ {0,3}(?:=+|-+)[ \t]*$/.test(lines[i + 1]);
-    if (atx || setext) {
+    const isBoundary = setext || (atx && atx[1].length <= maxLevel);
+    if (isBoundary) {
       const nextHeading = atx ? (atx[2] || '').replace(/[ \t]+#+[ \t]*$/, '').trim() : line.trim();
       if (!nextHeading) return { cards: [], error: 'Add text to every Markdown heading.' };
       finishCard();
@@ -61,7 +64,7 @@ export function parseMarkdown(input) {
     } else if (heading) {
       body.push(line);
     } else if (line.trim()) {
-      return { cards: [], error: 'Start Markdown notes with a heading before adding content.' };
+      return { cards: [], error: headingLevels === 'all' ? 'Start Markdown notes with a heading before adding content.' : `Start Markdown notes with a level 1 to ${maxLevel} heading before adding content.` };
     }
   }
 
@@ -107,6 +110,6 @@ export function parseQuestions(input) {
   return error ? { cards: [], error } : { cards, error: '' };
 }
 
-export function parseCards(mode, input, notesFormat = 'text') {
-  return mode === 'notes' ? (notesFormat === 'markdown' ? parseMarkdown(input) : parseNotes(input)) : parseQuestions(input);
+export function parseCards(mode, input, notesFormat = 'text', headingLevels = 'all') {
+  return mode === 'notes' ? (notesFormat === 'markdown' ? parseMarkdown(input, headingLevels) : parseNotes(input)) : parseQuestions(input);
 }

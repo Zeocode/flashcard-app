@@ -34,8 +34,9 @@ working directory when permission is available. Data remains local.
   one card. A single blank line remains within the block. The first line is
   the front; the remaining lines are the back. A single-line block appears on
   both sides.
-- **Markdown notes:** Every ATX or setext heading starts a new card, regardless
-  of level. Its text is the front, and the lines up to the next heading are the
+- **Markdown notes:** By default every ATX or setext heading starts a new card.
+  Optional level 1–2 and level 1–3 settings keep deeper headings inside the card.
+  Its heading is the front, and the lines up to the next selected heading are the
   back. Headings in fenced code blocks are content. Nonblank text before the
   first heading is rejected, and Markdown syntax in card content is preserved
   for bookmark matching while rendered as formatted content during review.
