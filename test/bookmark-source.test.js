@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookmarkEntries, readBookmarkSource, restoreBookmarks, sourceOrder } from '../src/bookmark-source.js';
+import { bookmarkEntries, highlightEntries, readBookmarkSource, restoreBookmarks, restoreHighlights, sourceOrder } from '../src/bookmark-source.js';
 import { bookmarkFileName, readBookmarks, saveBookmarks } from '../src/bookmark-directory.js';
 import { parseCards } from '../src/parser.js';
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from '../src/card-status.js';
@@ -45,6 +45,42 @@ test('duplicate cards and shuffled deck preserve the bookmarked occurrence', () 
   assert.deepEqual(restoreBookmarks(cards, entries), ['card-1']);
 });
 
+test('highlights restore by card occurrence and survive bookmark-file round trips', async () => {
+  const files = new Map();
+  const directory = {
+    async getFileHandle(name, options) {
+      if (!files.has(name) && !options?.create) throw new DOMException('Missing', 'NotFoundError');
+      return {
+        async getFile() { return { text: async () => files.get(name) }; },
+        async createWritable() {
+          let text;
+          return { async write(value) { text = value; }, async close() { files.set(name, text); }, async abort() {} };
+        },
+      };
+    },
+  };
+  const cards = parseCards('notes', 'Same\nBody\n\n\nSame\nBody').cards;
+  const selected = {
+    'card-1': [{ side: 'back', text: 'important phrase', start: 0 }, { side: 'back', text: 'important phrase', start: 20 }],
+  };
+  const highlights = highlightEntries([cards[1], cards[0]], selected);
+  assert.deepEqual(highlights, [{ front: 'Same', back: 'Body', occurrence: 1, highlights: selected['card-1'] }]);
+  assert.deepEqual(restoreHighlights(cards, highlights), selected);
+
+  const heading = 'Highlights';
+  const saved = await saveBookmarks(directory, heading, cards, emptyStatuses(), { ...emptyStatuses(), highlights: [] }, selected);
+  const loaded = await readBookmarks(directory, heading);
+  assert.deepEqual(loaded, saved);
+  assert.deepEqual(restoreHighlights(cards, loaded.highlights), selected);
+  const updated = await saveBookmarks(directory, heading, cards, { ...emptyStatuses(), bookmarks: ['card-0'] }, loaded, restoreHighlights(cards, loaded.highlights));
+  assert.deepEqual(restoreHighlights(cards, (await readBookmarks(directory, heading)).highlights), selected);
+  assert.deepEqual(updated.bookmarks, bookmarkEntries(cards, ['card-0']));
+
+  const legacy = { ...highlights[0], highlights: [{ side: 'back', text: 'Body' }] };
+  files.set(await bookmarkFileName(heading), JSON.stringify({ version: 1, heading, bookmarks: [], highlights: [legacy] }));
+  assert.deepEqual(restoreHighlights(cards, (await readBookmarks(directory, heading)).highlights), { 'card-1': legacy.highlights });
+});
+
 test('legacy bookmark tags remain readable and invalid tags are reported', () => {
   const tagged = '<!-- flashcards-bookmarks:v1 [{"front":"First","back":"Body","occurrence":0}] -->\nFirst\nBody';
   assert.deepEqual(readBookmarkSource(tagged).entries, [{ front: 'First', back: 'Body', occurrence: 0 }]);
@@ -84,10 +120,12 @@ test('directory files are named safely and preserve unmatched bookmarks', async 
   assert.deepEqual(saved.notRequired, [missing, ...bookmarkEntries(cards, ['card-0'])]);
   assert.deepEqual(restoreStatuses(cards, saved), selected);
   files.set(filename, JSON.stringify({ version: 1, heading, bookmarks: [missing] }));
-  assert.deepEqual(await readBookmarks(directory, heading), { bookmarks: [missing], starred: [], notRequired: [] });
+  assert.deepEqual(await readBookmarks(directory, heading), { bookmarks: [missing], starred: [], notRequired: [], highlights: [] });
   files.set(filename, JSON.stringify({ version: 1, heading, bookmarks: [], starred: [missing], notRequired: [] }));
-  assert.deepEqual(await readBookmarks(directory, heading), { bookmarks: [missing], starred: [missing], notRequired: [] });
+  assert.deepEqual(await readBookmarks(directory, heading), { bookmarks: [missing], starred: [missing], notRequired: [], highlights: [] });
   files.set(filename, JSON.stringify({ version: 1, heading, bookmarks: [], starred: 'invalid' }));
+  await assert.rejects(readBookmarks(directory, heading), /invalid/);
+  files.set(filename, JSON.stringify({ version: 1, heading, bookmarks: [], highlights: [{ ...missing, highlights: [{ side: 'back', text: 'x', start: -1 }] }] }));
   await assert.rejects(readBookmarks(directory, heading), /invalid/);
   files.set(filename, 'not json');
   await assert.rejects(readBookmarks(directory, heading), /not valid JSON/);

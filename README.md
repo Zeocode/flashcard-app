@@ -31,6 +31,12 @@ The source text and source file are not modified. Different sources with the
 same first heading share a bookmark file; use distinct first headings to keep
 them separate.
 
+Select text on either side of a card and choose **Highlight** to save that
+specific occurrence in the same bookmark file. Select it again and choose
+**Remove highlight** to remove it. Highlights created by older versions did
+not record a position, so they appear on the first matching occurrence; remove
+and reselect them if a different occurrence was intended.
+
 The browser may ask you to reconnect the directory after a restart. Use
 **Reconnect folder** to restore access or **Change folder** to choose another.
 When source text is pasted or loaded, the app automatically searches the

@@ -123,6 +123,16 @@ textarea::placeholder { color: #b5bcb1; }
 .markdown-content a { color: inherit; text-decoration: underline; }
 .markdown-content table { border-collapse: collapse; }
 .markdown-content th, .markdown-content td { border: 1px solid #9bb18d; padding: .2em .5em; }
+mark {
+  color: #4b3a08;
+  background: #ffd84d;
+  border: 1px solid #d9a900;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px rgba(92, 70, 0, .18);
+  padding: 0 .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 .card-bottom > span:first-child { font-size: 23px; }
 .card-flip { display: flex; align-items: center; gap: 6px; padding: 4px; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; }
 .progress-track { height: 3px; flex-shrink: 0; background: #eef1eb; border-radius: 4px; margin-top: 18px; overflow: hidden; }
@@ -131,6 +141,7 @@ textarea::placeholder { color: #b5bcb1; }
 .order-controls { display: flex; flex-wrap: wrap; gap: 6px; }
 .navigation-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .card-status-controls { display: flex; gap: 4px; }
+.highlight-button { min-height: 36px; padding: 6px 9px; font-size: 10px; }
 .status-icon-button { width: 36px; height: 36px; padding: 0; }
 .status-icon-button:disabled { opacity: .4; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -186,6 +197,7 @@ textarea::placeholder { color: #b5bcb1; }
 [data-theme="dark"] .flashcard { background: #293a2b; border-color: #536e50; color: #eff8eb; }
 [data-theme="dark"] .flashcard:hover { background: #314633; }
 [data-theme="dark"] .flashcard.is-flipped { background: #3a3729; border-color: #756d50; }
+[data-theme="dark"] mark { background: #d6b43c; color: #241a00; border-color: #f2da70; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
 [data-theme="dark"] .progress-track { background: #3c493c; }
 [data-theme="dark"] .paper-back { background: #344735; }
 [data-theme="dark"] .paper-middle { background: #28372a; border-color: #536e50; }

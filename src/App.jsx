@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCards } from './parser.js';
-import { readBookmarkSource, sourceOrder } from './bookmark-source.js';
+import { readBookmarkSource, restoreHighlights, sourceOrder } from './bookmark-source.js';
 import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from './bookmark-directory.js';
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './card-status.js';
 import { reviewStep } from './review-navigation.js';
-import { MarkdownContent } from './markdown-content.js';
+import { HighlightedText, MarkdownContent } from './markdown-content.js';
+import { sameHighlight, selectionFromRange } from './highlights.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
@@ -125,6 +126,8 @@ function App() {
   const [deckFormat, setDeckFormat] = useState(saved.state.deckFormat);
   const [index, setIndex] = useState(saved.state.index);
   const [statuses, setStatuses] = useState({ bookmarks: saved.state.bookmarks, starred: saved.state.starred, notRequired: saved.state.notRequired });
+  const [highlights, setHighlights] = useState({});
+  const [cardSelection, setCardSelection] = useState(null);
   const [reviewFilter, setReviewFilter] = useState('all');
   const [fontSize, setFontSize] = useState(saved.state.fontSize);
   const [answersInNavigation, setAnswersInNavigation] = useState(saved.state.answersInNavigation);
@@ -136,11 +139,12 @@ function App() {
   const editorTabRef = useRef(null);
   const reviewTabRef = useRef(null);
   const flashcardRef = useRef(null);
+  const cardContentRef = useRef(null);
   const focusCardAfterGenerate = useRef(false);
   const filtersRef = useRef(null);
   const fileRequestRef = useRef(0);
   const fileContentsRef = useRef(null);
-  const savedEntriesRef = useRef(emptyStatuses());
+  const savedEntriesRef = useRef({ ...emptyStatuses(), highlights: [] });
   const bookmarkOperationRef = useRef(false);
 
   useEffect(() => {
@@ -155,6 +159,7 @@ function App() {
           savedEntriesRef.current = entries;
           const restored = restoreStatuses(orderedCards, entries);
           setStatuses(restored);
+          setHighlights(restoreHighlights(orderedCards, entries.highlights));
           if (Object.keys(restored).some((type) => restored[type].length < entries[type].length)) setMessage('Some saved card statuses could not be matched to the current source.');
         }
       } else if (active && saved.state.cards.length) {
@@ -179,6 +184,10 @@ function App() {
   const reviewCards = cardsForReview(cards, statuses, reviewFilter);
   const currentCard = reviewCards.find((card) => card.id === cards[index]?.id);
   const reviewIndex = currentCard ? reviewCards.indexOf(currentCard) : -1;
+  const visibleSide = flipped ? 'back' : 'front';
+  const currentHighlights = currentCard ? highlights[currentCard.id] || [] : [];
+  const selectionIsHighlighted = currentHighlights.some((highlight) => highlight.side === visibleSide &&
+    sameHighlight(highlight, cardSelection, cardContentRef.current?.textContent || ''));
 
   useEffect(() => {
     if (!currentCard && reviewCards.length) {
@@ -224,6 +233,7 @@ function App() {
 
   useEffect(() => {
     if (flashcardRef.current) flashcardRef.current.scrollTop = 0;
+    setCardSelection(null);
   }, [currentCard, flipped]);
 
   useEffect(() => {
@@ -357,7 +367,7 @@ function App() {
     }
     bookmarkOperationRef.current = true;
     setBookmarkBusy(true);
-    let entries = { ...emptyStatuses(), bookmarks: tagged.entries };
+    let entries = { ...emptyStatuses(), bookmarks: tagged.entries, highlights: [] };
     let notice = '';
     try {
       if (directory && await directory.queryPermission({ mode: 'readwrite' }) === 'granted') {
@@ -374,6 +384,7 @@ function App() {
     const restored = restoreStatuses(result.cards, entries);
     savedEntriesRef.current = entries;
     setCards(result.cards);
+    setHighlights(restoreHighlights(result.cards, entries.highlights));
     setDeckFormat(mode === 'notes' && notesFormat === 'markdown' ? 'markdown' : 'text');
     setIndex(0);
     setStatuses(restored);
@@ -474,15 +485,16 @@ function App() {
         savedEntriesRef.current = entries;
         const restored = restoreStatuses(cards, entries);
         setStatuses(restored);
+        setHighlights(restoreHighlights(cards, entries.highlights));
         setReviewFilter('all');
         if (Object.keys(restored).some((type) => restored[type].length < entries[type].length)) setMessage('Some saved card statuses could not be matched to the current source.');
         else setMessage('Bookmark folder connected.');
       } else {
-        if (Object.values(statuses).some((ids) => ids.length)) {
-          savedEntriesRef.current = await saveBookmarks(handle, heading, cards, statuses, savedEntriesRef.current);
+        if (Object.values(statuses).some((ids) => ids.length) || Object.values(highlights).some((items) => items.length)) {
+          savedEntriesRef.current = await saveBookmarks(handle, heading, cards, statuses, savedEntriesRef.current, highlights);
           setMessage('Existing card statuses saved in the working directory.');
         } else {
-          savedEntriesRef.current = emptyStatuses();
+          savedEntriesRef.current = { ...emptyStatuses(), highlights: [] };
           setMessage('Bookmark folder connected.');
         }
       }
@@ -505,10 +517,12 @@ function App() {
       const existing = await readBookmarks(handle, heading);
       const currentStatuses = existing === null ? statuses : restoreStatuses(cards, existing);
       const nextStatuses = toggleStatus(currentStatuses, type, currentCard.id);
-      savedEntriesRef.current = await saveBookmarks(handle, heading, cards, nextStatuses, existing ?? savedEntriesRef.current);
+      const currentHighlights = existing === null ? highlights : restoreHighlights(cards, existing.highlights);
+      savedEntriesRef.current = await saveBookmarks(handle, heading, cards, nextStatuses, existing ?? savedEntriesRef.current, currentHighlights);
       setDirectoryRevision((value) => value + 1);
       setMessage('Card status saved in the working directory.');
       setStatuses(nextStatuses);
+      setHighlights(currentHighlights);
       const remainingCards = cardsForReview(cards, nextStatuses, reviewFilter);
       if (!remainingCards.some((card) => card.id === currentCard.id)) {
         if (remainingCards.length) {
@@ -520,6 +534,49 @@ function App() {
       }
     } catch (err) {
       setBookmarkError(err.name === 'AbortError' ? 'Card status not changed: folder selection was cancelled.' : `Card status not saved: ${err.message}`);
+    } finally {
+      bookmarkOperationRef.current = false;
+      setBookmarkBusy(false);
+    }
+  }
+
+  function readCardSelection() {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1 || !cardContentRef.current) return null;
+    return selectionFromRange(cardContentRef.current, selection.getRangeAt(0));
+  }
+
+  async function toggleCardHighlight() {
+    if (bookmarkOperationRef.current || !currentCard || !cardSelection) return;
+    const cardText = cardContentRef.current?.textContent || '';
+    bookmarkOperationRef.current = true;
+    setBookmarkBusy(true);
+    setBookmarkError('');
+    try {
+      const handle = await connectDirectory();
+      const heading = cards.find((card) => card.id === 'card-0').front;
+      const existing = await readBookmarks(handle, heading);
+      const currentSelections = existing === null ? highlights : restoreHighlights(cards, existing.highlights);
+      const cardSelections = currentSelections[currentCard.id] || [];
+      const matchesSelection = (highlight) => highlight.side === visibleSide && sameHighlight(highlight, cardSelection, cardText);
+      const alreadyHighlighted = cardSelections.some(matchesSelection);
+      const nextSelections = {
+        ...currentSelections,
+        [currentCard.id]: alreadyHighlighted
+          ? cardSelections.filter((highlight) => !matchesSelection(highlight))
+          : [...cardSelections, { side: visibleSide, ...cardSelection }],
+      };
+      if (!nextSelections[currentCard.id].length) delete nextSelections[currentCard.id];
+      const currentStatuses = existing === null ? statuses : restoreStatuses(cards, existing);
+      savedEntriesRef.current = await saveBookmarks(handle, heading, cards, currentStatuses, existing ?? savedEntriesRef.current, nextSelections);
+      setDirectoryRevision((value) => value + 1);
+      setHighlights(nextSelections);
+      setStatuses(currentStatuses);
+      setMessage(alreadyHighlighted ? 'Highlight removed from the bookmark file.' : 'Highlight saved in the bookmark file.');
+      setCardSelection(null);
+      window.getSelection()?.removeAllRanges();
+    } catch (err) {
+      setBookmarkError(err.name === 'AbortError' ? 'Highlight not changed: folder selection was cancelled.' : `Highlight not saved: ${err.message}`);
     } finally {
       bookmarkOperationRef.current = false;
       setBookmarkBusy(false);
@@ -630,9 +687,9 @@ function App() {
             {currentCard ? (
               <>
                 <div className="review-meta"><span>{{ all: 'YOUR STUDY DECK', bookmarks: 'BOOKMARKED CARDS', starred: 'STARRED CARDS', notRequired: 'NOT REQUIRED CARDS' }[reviewFilter]}</span><span>{String(reviewIndex + 1).padStart(2, '0')} / {String(reviewCards.length).padStart(2, '0')}</span></div>
-                <div ref={flashcardRef} role="group" tabIndex={0} className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped((value) => !value)} onKeyDown={(event) => { if (event.key === ' ' && event.target === event.currentTarget && !event.repeat) { event.preventDefault(); setFlipped((value) => !value); } }} aria-label={`${flipped ? 'Answer' : 'Question'}. Press Enter or Space to flip card.`}>
+                <div ref={flashcardRef} role="group" tabIndex={0} className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => { const selection = window.getSelection(); if (selection && !selection.isCollapsed) return; setFlipped((value) => !value); }} onKeyDown={(event) => { if (event.key === ' ' && event.target === event.currentTarget && !event.repeat) { event.preventDefault(); setFlipped((value) => !value); } }} aria-label={`${flipped ? 'Answer' : 'Question'}. Press Enter or Space to flip card.`}>
                   <span className="card-top"><span><span className="card-dot" /> {flipped ? 'THE ANSWER' : 'THINK ABOUT IT'}</span><Icon name="spark" size={19} /></span>
-                  <div className={`card-content${deckFormat === 'markdown' ? ' markdown-content' : ''}`} style={{ fontSize: `${fontSize}px` }}>{deckFormat === 'markdown' ? <MarkdownContent text={flipped ? currentCard.back : currentCard.front} /> : (flipped ? currentCard.back : currentCard.front)}</div>
+                  <div ref={cardContentRef} className={`card-content${deckFormat === 'markdown' ? ' markdown-content' : ''}`} style={{ fontSize: `${fontSize}px` }} onMouseUp={() => setCardSelection(readCardSelection())} onKeyUp={() => setCardSelection(readCardSelection())}>{deckFormat === 'markdown' ? <MarkdownContent text={flipped ? currentCard.back : currentCard.front} highlights={currentHighlights.filter((highlight) => highlight.side === visibleSide)} /> : <HighlightedText text={flipped ? currentCard.back : currentCard.front} highlights={currentHighlights.filter((highlight) => highlight.side === visibleSide)} />}</div>
                   <span className="card-bottom"><span>✳</span><button type="button" className="card-flip" onClick={(event) => { event.stopPropagation(); setFlipped((value) => !value); }}><Icon name="flip" size={15} /> FLIP CARD</button></span>
                 </div>
                 <div className="progress-track" aria-label={`Card ${reviewIndex + 1} of ${reviewCards.length}`}><span style={{ width: `${((reviewIndex + 1) / reviewCards.length) * 100}%` }} /></div>
@@ -648,6 +705,7 @@ function App() {
                       <label><input type="radio" name="answer-navigation" checked={answersInNavigation} onChange={() => setAnswersInNavigation(true)} /> Next</label>
                     </fieldset>
                     <div className="card-status-controls" role="group" aria-label="Card status">
+                      <button type="button" className="bookmark-button highlight-button" aria-label={selectionIsHighlighted ? 'Remove highlight' : 'Highlight selection'} title="Select text on the card to highlight it" onMouseDown={(event) => event.preventDefault()} onClick={toggleCardHighlight} disabled={bookmarkBusy || !directoryReady || !cardSelection}>{selectionIsHighlighted ? 'Remove highlight' : 'Highlight'}</button>
                       <button type="button" className="bookmark-button status-icon-button" aria-label="Bookmark" title="Bookmark" aria-pressed={statuses.bookmarks.includes(currentCard.id)} onClick={() => toggleCardStatus('bookmarks')} disabled={bookmarkBusy || !directoryReady}><Icon name="bookmark" size={16} /></button>
                       <button type="button" className="bookmark-button status-icon-button exclude-button" aria-label="Not required" title="Not required" aria-pressed={statuses.notRequired.includes(currentCard.id)} onClick={() => toggleCardStatus('notRequired')} disabled={bookmarkBusy || !directoryReady}><Icon name="exclude" size={16} /></button>
                       <button type="button" className="bookmark-button status-icon-button" aria-label="Star" title="Star" aria-pressed={statuses.starred.includes(currentCard.id)} onClick={() => toggleCardStatus('starred')} disabled={bookmarkBusy || !directoryReady}><Icon name="star" size={16} /></button>

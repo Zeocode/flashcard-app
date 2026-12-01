@@ -39,3 +39,35 @@ export function restoreBookmarks(cards, entries) {
     return entries.some((entry) => entry.front === card.front && entry.back === card.back && entry.occurrence === occurrence);
   }).map((card) => card.id);
 }
+
+export function highlightEntries(cards, highlights) {
+  const counts = new Map();
+  return sourceOrder(cards).flatMap((card) => {
+    const key = JSON.stringify([card.front, card.back]);
+    const occurrence = counts.get(key) || 0;
+    counts.set(key, occurrence + 1);
+    const selections = [...new Map((highlights[card.id] || [])
+      .filter((highlight) => highlight && ['front', 'back'].includes(highlight.side) && typeof highlight.text === 'string' && highlight.text)
+      .map((highlight) => [JSON.stringify([highlight.side, highlight.text, highlight.start]), {
+        side: highlight.side,
+        text: highlight.text,
+        ...(highlight.start === undefined ? {} : { start: highlight.start }),
+      }])).values()];
+    return selections.length ? [{ front: card.front, back: card.back, occurrence, highlights: selections }] : [];
+  });
+}
+
+export function restoreHighlights(cards, entries = []) {
+  const saved = new Map(entries.map((entry) => [
+    JSON.stringify([entry.front, entry.back, entry.occurrence]),
+    entry.highlights || [],
+  ]));
+  const counts = new Map();
+  return Object.fromEntries(sourceOrder(cards).flatMap((card) => {
+    const key = JSON.stringify([card.front, card.back]);
+    const occurrence = counts.get(key) || 0;
+    counts.set(key, occurrence + 1);
+    const selections = saved.get(JSON.stringify([card.front, card.back, occurrence]));
+    return selections?.length ? [[card.id, selections]] : [];
+  }));
+}

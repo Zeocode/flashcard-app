@@ -1,4 +1,4 @@
-import { bookmarkEntries } from './bookmark-source.js';
+import { bookmarkEntries, highlightEntries } from './bookmark-source.js';
 
 const DB_NAME = 'margin-bookmark-directory';
 const STORE = 'handles';
@@ -59,17 +59,24 @@ export async function readBookmarks(directory, heading) {
     throw new Error('Bookmark file is not valid JSON.');
   }
   const validEntries = (entries) => Array.isArray(entries) && entries.every((entry) => entry && typeof entry.front === 'string' && typeof entry.back === 'string' && Number.isInteger(entry.occurrence) && entry.occurrence >= 0);
+  const validHighlights = (entries) => Array.isArray(entries) && entries.every((entry) =>
+    entry && typeof entry.front === 'string' && typeof entry.back === 'string' &&
+    Number.isInteger(entry.occurrence) && entry.occurrence >= 0 &&
+    Array.isArray(entry.highlights) && entry.highlights.every((highlight) =>
+      highlight && ['front', 'back'].includes(highlight.side) && typeof highlight.text === 'string' && highlight.text.length > 0 &&
+      (highlight.start === undefined || (Number.isSafeInteger(highlight.start) && highlight.start >= 0))));
   if (data.version !== 1 || data.heading !== heading || !validEntries(data.bookmarks) ||
       (data.starred !== undefined && !validEntries(data.starred)) ||
-      (data.notRequired !== undefined && !validEntries(data.notRequired))) {
+      (data.notRequired !== undefined && !validEntries(data.notRequired)) ||
+      (data.highlights !== undefined && !validHighlights(data.highlights))) {
     throw new Error('Bookmark file is invalid or belongs to a different heading.');
   }
   const key = (entry) => JSON.stringify([entry.front, entry.back, entry.occurrence]);
   const bookmarks = new Map([...data.bookmarks, ...(data.starred || [])].map((entry) => [key(entry), entry]));
-  return { bookmarks: [...bookmarks.values()], starred: data.starred || [], notRequired: data.notRequired || [] };
+  return { bookmarks: [...bookmarks.values()], starred: data.starred || [], notRequired: data.notRequired || [], highlights: data.highlights || [] };
 }
 
-export async function saveBookmarks(directory, heading, cards, selections, previousEntries) {
+export async function saveBookmarks(directory, heading, cards, selections, previousEntries, highlights = {}) {
   const allCurrent = bookmarkEntries(cards, cards.map((card) => card.id));
   const key = (entry) => JSON.stringify([entry.front, entry.back, entry.occurrence]);
   const currentKeys = new Set(allCurrent.map(key));
@@ -77,6 +84,10 @@ export async function saveBookmarks(directory, heading, cards, selections, previ
     type,
     [...previousEntries[type].filter((entry) => !currentKeys.has(key(entry))), ...bookmarkEntries(cards, selections[type])],
   ]));
+  entries.highlights = [
+    ...(previousEntries.highlights || []).filter((entry) => !currentKeys.has(key(entry))),
+    ...highlightEntries(cards, highlights),
+  ];
   const handle = await directory.getFileHandle(await bookmarkFileName(heading), { create: true });
   const writer = await handle.createWritable();
   try {
