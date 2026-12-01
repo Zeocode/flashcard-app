@@ -113,6 +113,8 @@ textarea::placeholder { color: #b5bcb1; }
 .card-top, .card-bottom { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; color: #91a783; font-size: 9px; letter-spacing: 1.1px; font-weight: 700; }
 .card-top > span { display: flex; align-items: center; gap: 8px; }
 .card-content { display: block; flex-shrink: 0; font-family: Georgia, serif; font-size: 18px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: auto 0; padding: 28px 4px; }
+.card-content ::selection, .card-content::selection { color: #242d11; background: #b7e579; }
+::highlight(card-selection-preview) { color: #242d11; background: #b7e579; }
 .markdown-content { white-space: normal; }
 .markdown-content > :first-child { margin-top: 0; }
 .markdown-content > :last-child { margin-bottom: 0; }

@@ -35,3 +35,9 @@ export function selectionFromRange(root, range) {
   if (!text) return null;
   return { text, start: before.cloneContents().textContent.length + raw.length - raw.trimStart().length };
 }
+
+export function updateSelectionPreview(registry, HighlightType, range) {
+  if (!registry || !HighlightType) return;
+  if (range) registry.set('card-selection-preview', new HighlightType(range.cloneRange()));
+  else registry.delete('card-selection-preview');
+}

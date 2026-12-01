@@ -5,7 +5,7 @@ import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from '
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './card-status.js';
 import { manualFlip, reviewStep } from './review-navigation.js';
 import { HighlightedText, MarkdownContent } from './markdown-content.js';
-import { sameHighlight, selectionFromRange } from './highlights.js';
+import { sameHighlight, selectionFromRange, updateSelectionPreview } from './highlights.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
@@ -234,7 +234,9 @@ function App() {
   useEffect(() => {
     if (flashcardRef.current) flashcardRef.current.scrollTop = 0;
     setCardSelection(null);
-  }, [currentCard, flipped]);
+    updateSelectionPreview(window.CSS?.highlights, window.Highlight, null);
+    return () => updateSelectionPreview(window.CSS?.highlights, window.Highlight, null);
+  }, [currentCard, flipped, activeTab]);
 
   useEffect(() => {
     if (activeTab === 'review' && currentCard && focusCardAfterGenerate.current) {
@@ -546,8 +548,10 @@ function App() {
 
   function readCardSelection() {
     const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || selection.rangeCount !== 1 || !cardContentRef.current) return null;
-    return selectionFromRange(cardContentRef.current, selection.getRangeAt(0));
+    const range = selection && !selection.isCollapsed && selection.rangeCount === 1 ? selection.getRangeAt(0) : null;
+    const selected = range && cardContentRef.current ? selectionFromRange(cardContentRef.current, range) : null;
+    updateSelectionPreview(window.CSS?.highlights, window.Highlight, selected ? range : null);
+    return selected;
   }
 
   async function toggleCardHighlight() {
@@ -578,6 +582,7 @@ function App() {
       setStatuses(currentStatuses);
       setMessage(alreadyHighlighted ? 'Highlight removed from the bookmark file.' : 'Highlight saved in the bookmark file.');
       setCardSelection(null);
+      updateSelectionPreview(window.CSS?.highlights, window.Highlight, null);
       window.getSelection()?.removeAllRanges();
     } catch (err) {
       setBookmarkError(err.name === 'AbortError' ? 'Highlight not changed: folder selection was cancelled.' : `Highlight not saved: ${err.message}`);
