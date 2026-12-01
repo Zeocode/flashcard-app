@@ -107,6 +107,7 @@ textarea::placeholder { color: #b5bcb1; }
 .font-controls output { min-width: 32px; text-align: center; }
 .review-meta { display: flex; justify-content: space-between; margin: 12px 0 8px; }
 .flashcard { width: 100%; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #dce8d4; border-radius: 8px; background: #f3f7ef; text-align: left; padding: 22px; display: flex; flex-direction: column; color: #33452f; cursor: pointer; }
+.flashcard.navigation-mode { cursor: auto; }
 .flashcard:hover { background: #edf4e9; }
 .flashcard.is-flipped { background: #faf8f0; border-color: #eee8d7; }
 .card-top, .card-bottom { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; color: #91a783; font-size: 9px; letter-spacing: 1.1px; font-weight: 700; }

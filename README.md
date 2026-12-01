@@ -6,11 +6,12 @@ saved in this browser; nothing is sent to a server.
 
 Use the **Paste your content** and **Review flashcards** tabs to switch
 between editing and reviewing. Creating a deck opens the review tab.
-In the review screen, use the left and right arrow keys to navigate and Enter
-to flip the card. Tab controls retain their usual keyboard behavior.
+In the review screen, use the left and right arrow keys to navigate. Tab
+controls retain their usual keyboard behavior.
 Select **Next** beside the navigation buttons to step through each question
 and answer in order; Previous retraces those steps. Select **Flip** to navigate
-directly between cards. Clicking the card or pressing Enter still flips it.
+directly between cards and flip a card by clicking it, pressing Enter or Space,
+or using the Flip card button. Manual flipping is disabled in **Next** mode.
 The setting is saved in this browser.
 Use **Sequence** beside Shuffle to restore the original source order and start
 at the first card in the current filter.

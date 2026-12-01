@@ -3,7 +3,7 @@ import { parseCards } from './parser.js';
 import { readBookmarkSource, restoreHighlights, sourceOrder } from './bookmark-source.js';
 import { loadDirectory, readBookmarks, rememberDirectory, saveBookmarks } from './bookmark-directory.js';
 import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './card-status.js';
-import { reviewStep } from './review-navigation.js';
+import { manualFlip, reviewStep } from './review-navigation.js';
 import { HighlightedText, MarkdownContent } from './markdown-content.js';
 import { sameHighlight, selectionFromRange } from './highlights.js';
 
@@ -407,6 +407,10 @@ function App() {
     setFlipped(next.flipped);
   }
 
+  function flipCard() {
+    setFlipped((value) => manualFlip(value, answersInNavigation));
+  }
+
   useEffect(() => {
     function handleReviewKeyDown(event) {
       if (activeTab !== 'review' || !currentCard || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -416,7 +420,7 @@ function App() {
         if (target instanceof Element && target.closest('button, a[href]') && target !== flashcardRef.current) return;
         if (event.repeat) return;
         event.preventDefault();
-        setFlipped((value) => !value);
+        flipCard();
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         navigate(event.key === 'ArrowLeft' ? -1 : 1);
@@ -687,10 +691,10 @@ function App() {
             {currentCard ? (
               <>
                 <div className="review-meta"><span>{{ all: 'YOUR STUDY DECK', bookmarks: 'BOOKMARKED CARDS', starred: 'STARRED CARDS', notRequired: 'NOT REQUIRED CARDS' }[reviewFilter]}</span><span>{String(reviewIndex + 1).padStart(2, '0')} / {String(reviewCards.length).padStart(2, '0')}</span></div>
-                <div ref={flashcardRef} role="group" tabIndex={0} className={`flashcard ${flipped ? 'is-flipped' : ''}`} onClick={() => { const selection = window.getSelection(); if (selection && !selection.isCollapsed) return; setFlipped((value) => !value); }} onKeyDown={(event) => { if (event.key === ' ' && event.target === event.currentTarget && !event.repeat) { event.preventDefault(); setFlipped((value) => !value); } }} aria-label={`${flipped ? 'Answer' : 'Question'}. Press Enter or Space to flip card.`}>
+                <div ref={flashcardRef} role="group" tabIndex={0} className={`flashcard ${flipped ? 'is-flipped' : ''}${answersInNavigation ? ' navigation-mode' : ''}`} onClick={() => { const selection = window.getSelection(); if (selection && !selection.isCollapsed) return; flipCard(); }} onKeyDown={(event) => { if (event.key === ' ' && event.target === event.currentTarget && !event.repeat) { event.preventDefault(); flipCard(); } }} aria-label={`${flipped ? 'Answer' : 'Question'}. ${answersInNavigation ? 'Use the arrow keys to navigate.' : 'Press Enter or Space to flip card.'}`}>
                   <span className="card-top"><span><span className="card-dot" /> {flipped ? 'THE ANSWER' : 'THINK ABOUT IT'}</span><Icon name="spark" size={19} /></span>
                   <div ref={cardContentRef} className={`card-content${deckFormat === 'markdown' ? ' markdown-content' : ''}`} style={{ fontSize: `${fontSize}px` }} onMouseUp={() => setCardSelection(readCardSelection())} onKeyUp={() => setCardSelection(readCardSelection())}>{deckFormat === 'markdown' ? <MarkdownContent text={flipped ? currentCard.back : currentCard.front} highlights={currentHighlights.filter((highlight) => highlight.side === visibleSide)} /> : <HighlightedText text={flipped ? currentCard.back : currentCard.front} highlights={currentHighlights.filter((highlight) => highlight.side === visibleSide)} />}</div>
-                  <span className="card-bottom"><span>✳</span><button type="button" className="card-flip" onClick={(event) => { event.stopPropagation(); setFlipped((value) => !value); }}><Icon name="flip" size={15} /> FLIP CARD</button></span>
+                  <span className="card-bottom"><span>✳</span>{!answersInNavigation && <button type="button" className="card-flip" onClick={(event) => { event.stopPropagation(); flipCard(); }}><Icon name="flip" size={15} /> FLIP CARD</button>}</span>
                 </div>
                 <div className="progress-track" aria-label={`Card ${reviewIndex + 1} of ${reviewCards.length}`}><span style={{ width: `${((reviewIndex + 1) / reviewCards.length) * 100}%` }} /></div>
                 <div className="review-controls">
