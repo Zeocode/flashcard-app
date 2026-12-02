@@ -6,6 +6,7 @@ import { cardsForReview, emptyStatuses, restoreStatuses, toggleStatus } from './
 import { manualFlip, reviewStep } from './review-navigation.js';
 import { HighlightedText, MarkdownContent } from './markdown-content.js';
 import { sameHighlight, selectionFromRange, updateSelectionPreview } from './highlights.js';
+import { fetchGithubMarkdown } from './github-import.js';
 
 const STORAGE_KEY = 'margin-flashcards-v1';
 const MIN_FONT_SIZE = 14;
@@ -114,6 +115,7 @@ function App() {
   const [headingLevels, setHeadingLevels] = useState(saved.state.headingLevels);
   const [fileLoading, setFileLoading] = useState(false);
   const [fileName, setFileName] = useState('');
+  const [githubUrl, setGithubUrl] = useState('');
   const [fileHandle, setFileHandle] = useState(null);
   const [message, setMessage] = useState('');
   const [bookmarkError, setBookmarkError] = useState('');
@@ -280,6 +282,29 @@ function App() {
     const file = event.target.files?.[0];
     event.target.value = '';
     loadFile(file);
+  }
+
+  async function importGithubFile(event) {
+    event.preventDefault();
+    const request = ++fileRequestRef.current;
+    setFileLoading(true);
+    setError('');
+    setMessage('');
+    try {
+      const { content, filename } = await fetchGithubMarkdown(githubUrl);
+      if (request !== fileRequestRef.current) return;
+      setSource(content);
+      setFileName(filename);
+      setFileHandle(null);
+      fileContentsRef.current = null;
+      setNotesFormat('markdown');
+      setMode('notes');
+      setMessage('GitHub Markdown loaded. Create flashcards when ready.');
+    } catch (err) {
+      if (request === fileRequestRef.current) setError(`Could not import GitHub file: ${err.message}`);
+    } finally {
+      if (request === fileRequestRef.current) setFileLoading(false);
+    }
   }
 
   async function openEditableFile() {
@@ -650,6 +675,13 @@ function App() {
               {mode === 'notes' && notesFormat === 'markdown' && <div className="notes-format"><label htmlFor="heading-levels">Split at</label><select id="heading-levels" value={headingLevels} disabled={fileLoading} onChange={(event) => { setHeadingLevels(event.target.value); setError(''); }}><option value="all">All headings</option><option value="h1-h2">Level 1 and 2 headings</option><option value="h1-h3">Level 1 to 3 headings</option></select></div>}
               <p className="bookmark-directory-hint">Suggested bookmark folder: {SUGGESTED_BOOKMARK_DIRECTORY} <button type="button" className="copy-directory" aria-label="Copy suggested bookmark folder" title="Copy suggested bookmark folder" onClick={copyBookmarkDirectory}><Icon name="copy" size={16} /></button></p>
             </div>
+            <form className="github-import" onSubmit={importGithubFile}>
+              <label htmlFor="github-url">Public GitHub Markdown URL</label>
+              <div className="github-import-controls">
+                <input id="github-url" type="url" value={githubUrl} placeholder="https://github.com/owner/repo/blob/main/notes.md" onChange={(event) => setGithubUrl(event.target.value)} disabled={fileLoading} />
+                <button type="submit" disabled={fileLoading || !githubUrl.trim()}>{fileLoading ? 'Loading…' : 'Load from GitHub'}</button>
+              </div>
+            </form>
             <textarea id="source" value={source} onChange={(event) => { fileRequestRef.current += 1; setFileLoading(false); setSource(event.target.value); setError(''); setMessage(''); }} placeholder={mode === 'notes' ? (notesFormat === 'markdown' ? '# Heading\nNotes for this card.\n\n## Next heading\nNotes for the next card.' : 'Paste your notes here...\n\n\nPut two blank lines between each idea.') : 'What would you like to remember?\nWrite the answer here.\n\nAdd your next question?'} aria-describedby={error ? 'input-hint input-error' : 'input-hint'} />
             <div className="source-actions">
               <button type="button" onClick={copySource} disabled={!source || fileLoading}>Copy source</button>

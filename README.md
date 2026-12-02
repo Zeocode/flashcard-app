@@ -77,6 +77,13 @@ Text files use the selected Notes or Q&A format. Markdown files select Notes
 and Markdown headings automatically. You can also select the Notes format
 manually for pasted content.
 
+To import a Markdown file from a public GitHub repository, paste its GitHub
+file URL (`https://github.com/owner/repo/blob/branch/path/file.md`) or raw
+URL into **Public GitHub Markdown URL** and select **Load from GitHub**.
+The file is fetched directly from GitHub into the editor; the current deck
+is unchanged until you create flashcards. Importing does not change the
+GitHub file. Private repositories and Git LFS files are not supported.
+
 For **Notes**, separate ideas with two blank lines. A single blank line stays
 within the same card. The first line is the front and the rest is the back.
 A single-line idea appears on both sides.

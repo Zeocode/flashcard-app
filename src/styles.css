@@ -8,9 +8,9 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; overflow: hidden; }
-button, textarea { font: inherit; }
+button, textarea, input { font: inherit; }
 button { cursor: pointer; }
-button:focus-visible, textarea:focus-visible, .flashcard:focus-visible { outline: 3px solid #a7be87; outline-offset: 3px; }
+button:focus-visible, textarea:focus-visible, input:focus-visible, .flashcard:focus-visible { outline: 3px solid #a7be87; outline-offset: 3px; }
 button:disabled { cursor: not-allowed; }
 .app-shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #f7f7f2; }
 .card-dot { width: 7px; height: 7px; border-radius: 50%; background: #a7bc91; display: inline-block; }
@@ -54,6 +54,11 @@ h2 { font-size: 27px; letter-spacing: -.45px; margin-top: 8px; }
 .bookmark-directory-hint { margin-top: 6px; color: #64705e; font-size: 11px; overflow-wrap: anywhere; }
 .editor-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-bottom: 10px; }
 .editor-options .notes-format, .editor-options .bookmark-directory-hint { margin: 0; }
+.github-import { margin-bottom: 10px; color: #64705e; font-size: 11px; font-weight: 700; }
+.github-import-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.github-import input { flex: 1 1 240px; min-width: 0; padding: 7px 10px; border: 1px solid #e7eae3; border-radius: 5px; background: #fcfcfa; color: #414b3f; font-size: 12px; }
+.github-import button { padding: 7px 10px; border: 1px solid #dfe7db; border-radius: 5px; background: #fff; color: #52674b; font-size: 11px; font-weight: 700; }
+.github-import button:disabled { opacity: .5; }
 .copy-directory { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; border: 0; background: transparent; color: inherit; padding: 3px; border-radius: 4px; }
 .copy-directory:hover { background: #e8f1e4; }
 .file-control { position: relative; }
@@ -191,6 +196,9 @@ mark {
 [data-theme="dark"] .input-hint, [data-theme="dark"] .privacy-note,
 [data-theme="dark"] .empty-review p { color: #b0bcae; }
 [data-theme="dark"] textarea { color: #e7ede3; background: #19211b; border-color: #485849; }
+[data-theme="dark"] .github-import { color: #bdcfb4; }
+[data-theme="dark"] .github-import input { color: #e7ede3; background: #19211b; border-color: #485849; }
+[data-theme="dark"] .github-import button { color: #d3ddcf; background: #222b23; border-color: #536e50; }
 [data-theme="dark"] .notes-format select { background: #222b23; border-color: #536e50; }
 [data-theme="dark"] textarea::placeholder { color: #a2b09f; }
 [data-theme="dark"] .error { color: #ffd2c6; background: #633b32; }
