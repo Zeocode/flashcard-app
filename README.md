@@ -69,6 +69,22 @@ npm run dev
 Open the local address printed by Vite. Run `npm test` for the parser tests and
 `npm run build` to create a production build.
 
+## Deploy to GitHub Pages
+
+Push this project to a GitHub repository, then set **Settings → Pages →
+Build and deployment → Source** to **GitHub Actions**. The included workflow
+tests, builds, and deploys the site on pushes to `master`; it can also be run
+manually from the **Actions** tab. If your deployment branch is not `master`,
+update the workflow's branch filter.
+
+After deployment, the **Actions** run links to the site, normally at
+`https://<username>.github.io/<repository>/`. The relative Vite base also
+supports a user or organization site at `https://<username>.github.io/`.
+GitHub Pages publishes the app publicly; it does not upload your notes or
+bookmark files. Opening the HTTPS site on a phone does not guarantee access
+to a synced bookmark folder: the phone browser must support the File System
+Access API and provide access to that folder.
+
 ## Input formats
 
 Upload a `.txt` or `.md` file using the editor. Its contents are loaded into
